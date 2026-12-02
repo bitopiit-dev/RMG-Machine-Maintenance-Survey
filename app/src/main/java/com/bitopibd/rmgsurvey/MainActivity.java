@@ -23,6 +23,9 @@ import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -81,6 +84,8 @@ public class MainActivity extends Activity {
     private String bestText = "";
     private String improveText = "";
     private String suggestionText = "";
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
     private TextView clockTime;
     private TextView clockDate;
     private TextView clockSecond;
@@ -92,7 +97,56 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("survey", MODE_PRIVATE);
         bangla = prefs.getBoolean("bangla", true);
         clockHandler.post(clockTick);
+        initVoice();
         showSurvey();
+    }
+
+    @Override protected void onDestroy() {
+        if (tts != null) { tts.stop(); tts.shutdown(); }
+        super.onDestroy();
+    }
+
+    private void initVoice() {
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) { ttsReady = true; configureFemaleVoice(); }
+        });
+    }
+
+    private void configureFemaleVoice() {
+        if (tts == null) return;
+        Locale locale = bangla ? new Locale("bn", "BD") : Locale.US;
+        int result = tts.setLanguage(locale);
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.US);
+        try {
+            Voice chosen = null;
+            for (Voice voice : tts.getVoices()) {
+                String name = voice.getName() == null ? "" : voice.getName().toLowerCase(Locale.US);
+                String features = voice.getFeatures() == null ? "" : voice.getFeatures().toString().toLowerCase(Locale.US);
+                boolean sameLang = voice.getLocale() != null && voice.getLocale().getLanguage().equals(locale.getLanguage());
+                boolean female = name.contains("female") || name.contains("woman") || features.contains("female");
+                if (sameLang && female) { chosen = voice; break; }
+                if (chosen == null && female) chosen = voice;
+            }
+            if (chosen != null) tts.setVoice(chosen);
+        } catch (Exception ignored) {}
+        tts.setPitch(1.12f);
+        tts.setSpeechRate(0.92f);
+    }
+
+    private void speakQuestion(int idx) {
+        if (tts == null || !ttsReady) { Toast.makeText(this, t("ভয়েস প্রস্তুত হচ্ছে, একটু পরে আবার চেষ্টা করুন", "Voice is preparing, please try again shortly"), Toast.LENGTH_SHORT).show(); initVoice(); return; }
+        configureFemaleVoice();
+        tts.stop();
+        String question = questions()[idx];
+        String intro = bangla ? ("প্রশ্ন " + (idx + 1) + "। " + question + " অপশনগুলো হলো: ") : ("Question " + (idx + 1) + ". " + question + " The options are: ");
+        tts.speak(intro, TextToSpeech.QUEUE_FLUSH, null, "question_" + idx);
+        String[] labels = {"5", "4", "3", "2", "1", "N/A"};
+        String[] meaningsBn = {"অত্যন্ত সন্তুষ্ট", "সন্তুষ্ট", "মোটামুটি", "অসন্তুষ্ট", "অত্যন্ত অসন্তুষ্ট", "প্রযোজ্য নয়"};
+        String[] meaningsEn = {"Highly satisfied", "Satisfied", "Moderate", "Dissatisfied", "Highly dissatisfied", "Not applicable"};
+        for (int i = 0; i < labels.length; i++) {
+            String option = bangla ? ("অপশন " + labels[i] + ", " + meaningsBn[i] + "।") : ("Option " + labels[i] + ", " + meaningsEn[i] + ".");
+            tts.speak(option, TextToSpeech.QUEUE_ADD, null, "option_" + idx + "_" + i);
+        }
     }
 
     private String t(String bn, String en) { return bangla ? bn : en; }
@@ -230,7 +284,12 @@ public class MainActivity extends Activity {
     private void showQuestionStep(LinearLayout root, int idx) {
         LinearLayout q = darkCard();
         TextView badge = text(t("প্রশ্ন ", "Question ") + (idx + 1) + "/10", 14, true, Color.WHITE); badge.setBackground(gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999)); badge.setGravity(Gravity.CENTER); badge.setPadding(18, 10, 18, 10); q.addView(badge);
-        q.setMinimumHeight(360); q.addView(text(questions()[idx], 24, true, Color.WHITE));
+        q.setMinimumHeight(360);
+        LinearLayout qTop = row(); qTop.setGravity(Gravity.CENTER_VERTICAL);
+        TextView qText = text(questions()[idx], 24, true, Color.WHITE); qText.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); qTop.addView(qText);
+        Button play = chip("▶", false); play.setTextSize(22); play.setContentDescription(t("প্রশ্ন শুনুন", "Listen to question")); play.setOnClickListener(v -> speakQuestion(idx)); qTop.addView(play);
+        q.addView(qTop);
+        q.addView(text(t("▶ চাপলে নারী কণ্ঠে প্রশ্ন ও অপশন শোনা যাবে", "Tap ▶ to hear the question and options in a female voice"), 13, true, Color.rgb(253, 224, 171)));
         q.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট • ৪ = সন্তুষ্ট • ৩ = মোটামুটি • ২ = অসন্তুষ্ট • ১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied • 4 = Satisfied • 3 = Moderate • 2 = Dissatisfied • 1 = Highly dissatisfied"), 13, false, Color.rgb(203, 213, 225)));
         String[] labels = {"5", "4", "3", "2", "1", "N/A"};
         String[] meaningsBn = {"অত্যন্ত সন্তুষ্ট", "সন্তুষ্ট", "মোটামুটি", "অসন্তুষ্ট", "অত্যন্ত অসন্তুষ্ট", "প্রযোজ্য নয়"};
@@ -352,8 +411,8 @@ public class MainActivity extends Activity {
         String pending = prefs.getString("pending_rows", "");
         int pendingCount = pending.isEmpty() ? 0 : pending.trim().split("\n").length;
         central.addView(text(t("Pending sync: ", "Pending sync: ") + pendingCount, 15, true, Color.rgb(253, 224, 171)));
-        EditText supaUrl = input("Firebase Realtime Database URL"); supaUrl.setText(prefs.getString("supabase_url", "")); central.addView(supaUrl);
-        EditText supaKey = input("Firebase key (optional)"); supaKey.setText(prefs.getString("supabase_key", "")); central.addView(supaKey);
+        EditText supaUrl = input("Supabase URL"); supaUrl.setText(prefs.getString("supabase_url", "")); central.addView(supaUrl);
+        EditText supaKey = input("Supabase anon key"); supaKey.setText(prefs.getString("supabase_key", "")); central.addView(supaKey);
         EditText supaTable = input("Table name"); supaTable.setText(prefs.getString("supabase_table", "survey_responses")); central.addView(supaTable);
         Button saveCentral = primaryButton(t("Central সেটিংস সেভ করুন", "Save Central Settings"));
         saveCentral.setOnClickListener(v -> { prefs.edit().putString("supabase_url", supaUrl.getText().toString().trim()).putString("supabase_key", supaKey.getText().toString().trim()).putString("supabase_table", supaTable.getText().toString().trim().isEmpty() ? "survey_responses" : supaTable.getText().toString().trim()).apply(); Toast.makeText(this, t("সেটিংস সেভ হয়েছে", "Settings saved"), Toast.LENGTH_SHORT).show(); });
@@ -383,7 +442,7 @@ public class MainActivity extends Activity {
         String key = prefs.getString("supabase_key", "").trim();
         String table = prefs.getString("supabase_table", "survey_responses").trim();
         String pending = prefs.getString("pending_rows", "");
-        if (url.isEmpty() || pending.isEmpty()) { if (showToast) Toast.makeText(this, t("Supabase সেটিংস বা pending data নেই", "No Firebase settings or pending data"), Toast.LENGTH_SHORT).show(); return; }
+        if (url.isEmpty() || key.isEmpty() || pending.isEmpty()) { if (showToast) Toast.makeText(this, t("Supabase সেটিংস বা pending data নেই", "No Supabase settings or pending data"), Toast.LENGTH_SHORT).show(); return; }
         new Thread(() -> {
             String[] lines = pending.trim().split("\n");
             StringBuilder remaining = new StringBuilder();
@@ -401,10 +460,10 @@ public class MainActivity extends Activity {
         HttpURLConnection conn = null;
         try {
             String cleanBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-            URL url = new URL(cleanBase + "/" + table + ".json");
+            URL url = new URL(cleanBase + "/rest/v1/" + table);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST"); conn.setConnectTimeout(10000); conn.setReadTimeout(10000); conn.setDoOutput(true);
-            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("apikey", key); conn.setRequestProperty("Authorization", "Bearer " + key); conn.setRequestProperty("Content-Type", "application/json"); conn.setRequestProperty("Prefer", "return=minimal");
             byte[] body = centralJson(row).getBytes(StandardCharsets.UTF_8);
             try (OutputStream os = conn.getOutputStream()) { os.write(body); }
             int code = conn.getResponseCode();
