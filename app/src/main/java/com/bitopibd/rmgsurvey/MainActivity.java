@@ -1,0 +1,488 @@
+package com.bitopibd.rmgsurvey;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+
+public class MainActivity extends Activity {
+    private SharedPreferences prefs;
+    private boolean bangla = true;
+    private final String[] questionsBn = {
+        "সেলাই মেশিন/ইকুইপমেন্টে সমস্যা জানালে মেইনটেন্যান্স টিম দ্রুত সাড়া দেয়।",
+        "মেশিন ব্রেকডাউন বা ত্রুটি সময়মতো সমাধান করা হয়।",
+        "মেরামতের পর মেশিন সঠিকভাবে ও স্থিতিশীলভাবে কাজ করে।",
+        "একই ধরনের পুনরাবৃত্ত ব্রেকডাউন কমাতে কার্যকর ব্যবস্থা নেওয়া হয়।",
+        "পরিকল্পিত প্রিভেন্টিভ মেইনটেন্যান্স সময়সূচি অনুযায়ী সম্পন্ন করা হয়।",
+        "প্রোডাকশন ও কোয়ালিটি প্রয়োজন অনুযায়ী মেশিন সেটিং/অ্যাডজাস্টমেন্টে সহায়তা পাওয়া যায়।",
+        "জরুরি বা ক্রিটিক্যাল মেশিন সমস্যাকে অগ্রাধিকার দিয়ে দ্রুত সহায়তা দেওয়া হয়।",
+        "স্পেয়ার পার্টস ও টুলসের অভাবে অপ্রয়োজনীয় বিলম্ব কম হয়।",
+        "মেইনটেন্যান্স কাজের সময় নিরাপত্তা ও প্রয়োজনীয় মেশিন সেফটি নিশ্চিত করা হয়।",
+        "মেইনটেন্যান্স ও সেলাই বিভাগের মধ্যে যোগাযোগ ও সমন্বয় সন্তোষজনক।"
+    };
+    private final String[] questionsEn = {
+        "When a sewing machine/equipment problem is reported, the maintenance team responds quickly.",
+        "Machine breakdowns or faults are resolved on time.",
+        "After repair, the machine works correctly and consistently.",
+        "Effective action is taken to reduce repeated breakdowns of the same type.",
+        "Planned preventive maintenance is completed according to schedule.",
+        "Support is available for machine setting/adjustment according to production and quality needs.",
+        "Urgent or critical machine problems are prioritized and supported quickly.",
+        "Unnecessary delays due to spare parts or tools are low.",
+        "Safety and required machine safety are ensured during maintenance work.",
+        "Communication and coordination between Maintenance and Sewing departments are satisfactory."
+    };
+    private final String[] problemsBn = {
+        "সমস্যায় সাড়া দিতে দেরি", "ব্রেকডাউন সমাধানে বেশি সময়", "একই সমস্যা বারবার হওয়া", "মেরামতের পরও মেশিন ঠিকমতো না চলা",
+        "প্রিভেন্টিভ মেইনটেন্যান্স সময়মতো না হওয়া", "মেশিন সেটিং/অ্যাডজাস্টমেন্ট সমস্যা", "স্পেয়ার পার্টস/টুলসের ঘাটতি বা বিলম্ব", "জরুরি সময়ে অগ্রাধিকার না পাওয়া",
+        "নিরাপত্তা/মেশিন সেফটি সমস্যা", "যোগাযোগ/সমন্বয় সমস্যা", "মেইনটেন্যান্স কাজের মান সন্তোষজনক নয়", "উল্লেখযোগ্য সমস্যা নেই"
+    };
+    private final String[] problemsEn = {
+        "Delay in responding to problems", "Breakdown resolution takes too long", "Same problem repeats", "Machine does not run properly after repair",
+        "Preventive maintenance not done on time", "Machine setting/adjustment problem", "Spare parts/tools shortage or delay", "No priority during urgent cases",
+        "Safety/machine safety problem", "Communication/coordination problem", "Maintenance work quality is not satisfactory", "No significant problem"
+    };
+    private final int[] ratings = new int[10];
+    private final boolean[] problemSelected = new boolean[12];
+    private int overall = 0;
+    private int step = 0;
+    private String periodKey = "JAN_JUN";
+    private String yearText = "";
+    private String unitText = "";
+    private String bestText = "";
+    private String improveText = "";
+    private String suggestionText = "";
+    private TextView clockTime;
+    private TextView clockDate;
+    private TextView clockSecond;
+    private final Handler clockHandler = new Handler(Looper.getMainLooper());
+    private final Runnable clockTick = new Runnable() { @Override public void run() { updateClock(); clockHandler.postDelayed(this, 1000); } };
+
+    @Override protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = getSharedPreferences("survey", MODE_PRIVATE);
+        bangla = prefs.getBoolean("bangla", true);
+        clockHandler.post(clockTick);
+        showSurvey();
+    }
+
+    private String t(String bn, String en) { return bangla ? bn : en; }
+    private String[] questions() { return bangla ? questionsBn : questionsEn; }
+    private String[] problems() { return bangla ? problemsBn : problemsEn; }
+    private String periodLabel() { return periodKey.equals("JAN_JUN") ? t("জানুয়ারি-জুন", "January-June") : t("জুলাই-ডিসেম্বর", "July-December"); }
+
+    private void showSurvey() {
+        step = 0; overall = 0; yearText = ""; unitText = ""; bestText = ""; improveText = ""; suggestionText = ""; periodKey = "JAN_JUN";
+        for (int i = 0; i < ratings.length; i++) ratings[i] = -1;
+        for (int i = 0; i < problemSelected.length; i++) problemSelected[i] = false;
+        showStep();
+    }
+
+    private LinearLayout screenRoot() {
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(new AnimatedBackgroundView(this), new FrameLayout.LayoutParams(-1, -1));
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28, 28, 28, 36); root.setMinimumHeight(getResources().getDisplayMetrics().heightPixels); root.setLayoutParams(new LinearLayout.LayoutParams(-1, -1));
+        scroll.addView(root); frame.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        TextView signature = text("@2026 K A Rahman", 13, true, Color.rgb(250, 204, 21));
+        signature.setGravity(Gravity.END);
+        signature.setPadding(14, 8, 14, 8);
+        signature.setBackground(gradient(Color.argb(150, 15, 23, 42), Color.argb(110, 69, 26, 3), 999));
+        FrameLayout.LayoutParams sigParams = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        sigParams.setMargins(0, 0, 18, 16);
+        frame.addView(signature, sigParams);
+        setContentView(frame);
+        return root;
+    }
+
+    private void addHeader(LinearLayout root, String subtitle) {
+        LinearLayout hero = card(Color.rgb(15, 23, 42), Color.rgb(76, 29, 149), Color.rgb(190, 24, 93));
+        LinearLayout langRow = row();
+        Button bn = chip("বাংলা", bangla); Button en = chip("English", !bangla);
+        bn.setOnClickListener(v -> { bangla = true; prefs.edit().putBoolean("bangla", true).apply(); showStep(); });
+        en.setOnClickListener(v -> { bangla = false; prefs.edit().putBoolean("bangla", false).apply(); showStep(); });
+        langRow.addView(bn); langRow.addView(en); hero.addView(langRow);
+        hero.addView(text("RMG Survey", 15, true, Color.rgb(196, 181, 253)));
+        hero.addView(text(t("অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ", "Internal Customer Satisfaction Survey"), 27, true, Color.WHITE));
+        hero.addView(text(subtitle, 15, true, Color.rgb(255, 237, 213)));
+        root.addView(hero);
+    }
+
+    private void showStep() {
+        LinearLayout root = screenRoot();
+        addHeader(root, t("প্রতি ধাপে একটি প্রশ্ন • সেভ দিলে পরের প্রশ্ন", "One question per step • Save to continue"));
+        addSurveyWidget(root);
+        LinearLayout prog = darkCard();
+        int displayStep = Math.min(step + 1, 14);
+        prog.addView(text(t("ধাপ ", "Step ") + displayStep + "/14", 16, true, Color.WHITE));
+        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); progress.setMax(14); progress.setProgress(displayStep); prog.addView(progress);
+        root.addView(prog);
+        if (step == 0) showInfoStep(root);
+        else if (step >= 1 && step <= 10) showQuestionStep(root, step - 1);
+        else if (step == 11) showProblemStep(root);
+        else if (step == 12) showCommentStep(root);
+        else showOverallStep(root);
+    }
+
+    private void addSurveyWidget(LinearLayout root) {
+        int answered = 0; for (int r : ratings) if (r != -1) answered++;
+        int pct = answered * 10;
+        LinearLayout widget = card(Color.rgb(8, 47, 73), Color.rgb(14, 116, 144), Color.rgb(124, 58, 237));
+        LinearLayout top = row(); top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView icon = text("✓", 30, true, Color.WHITE); icon.setBackground(gradient(Color.rgb(34, 197, 94), Color.rgb(14, 165, 233), 999)); icon.setGravity(Gravity.CENTER); icon.setPadding(22, 10, 22, 10); top.addView(icon);
+        LinearLayout titles = new LinearLayout(this); titles.setOrientation(LinearLayout.VERTICAL); titles.setPadding(18, 0, 0, 0);
+        titles.addView(text(t("মেইনটেন্যান্স সার্ভিস জরিপ", "Maintenance Service Survey"), 20, true, Color.WHITE));
+        titles.addView(text(t("সেলাই বিভাগের মতামত • নামবিহীন", "Sewing Department Opinion • Anonymous"), 14, false, Color.rgb(224, 242, 254)));
+        top.addView(titles); widget.addView(top);
+        LinearLayout stats = row();
+        stats.addView(statBox(t("উত্তর", "Answered"), answered + "/10"));
+        stats.addView(statBox(t("সম্পূর্ণ", "Complete"), pct + "%"));
+        stats.addView(statBox(t("সময়", "Time"), t("২ মিনিট", "2 min")));
+        widget.addView(stats);
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); bar.setMax(10); bar.setProgress(answered); widget.addView(bar);
+        widget.addView(text(t("আপনার মতামত মেইনটেন্যান্স সার্ভিস উন্নত করতে সাহায্য করবে।", "Your opinion will help improve maintenance service."), 13, false, Color.rgb(224, 242, 254)));
+        root.addView(widget);
+    }
+
+    private LinearLayout statBox(String label, String value) {
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(16, 12, 16, 12); box.setBackground(gradient(Color.argb(70, 255, 255, 255), Color.argb(35, 255, 255, 255), 18));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); p.setMargins(5, 8, 5, 8); box.setLayoutParams(p);
+        TextView v = text(value, 20, true, Color.WHITE); v.setGravity(Gravity.CENTER); box.addView(v);
+        TextView l = text(label, 12, false, Color.rgb(224, 242, 254)); l.setGravity(Gravity.CENTER); box.addView(l);
+        return box;
+    }
+
+    private void addClockWidget(LinearLayout root) {
+        LinearLayout clock = card(Color.rgb(2, 6, 23), Color.rgb(76, 29, 149), Color.rgb(249, 115, 22));
+        LinearLayout top = row(); top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView live = text("● LIVE", 13, true, Color.rgb(74, 222, 128)); top.addView(live);
+        TextView zone = text("Asia/Dhaka", 13, false, Color.rgb(203, 213, 225)); zone.setGravity(Gravity.END); top.addView(zone);
+        clock.addView(top);
+        LinearLayout timeRow = row(); timeRow.setGravity(Gravity.CENTER);
+        clockTime = text("00:00", 54, true, Color.WHITE); clockTime.setGravity(Gravity.CENTER); timeRow.addView(clockTime);
+        LinearLayout secBox = new LinearLayout(this); secBox.setOrientation(LinearLayout.VERTICAL); secBox.setGravity(Gravity.CENTER); secBox.setPadding(14, 0, 0, 0);
+        clockSecond = text(":00", 24, true, Color.rgb(253, 224, 171)); clockSecond.setGravity(Gravity.CENTER); secBox.addView(clockSecond);
+        TextView secLabel = text(t("সেকেন্ড", "SEC"), 11, true, Color.rgb(196, 181, 253)); secLabel.setGravity(Gravity.CENTER); secBox.addView(secLabel);
+        timeRow.addView(secBox); clock.addView(timeRow);
+        clockDate = text("", 18, true, Color.WHITE); clockDate.setGravity(Gravity.CENTER); clock.addView(clockDate);
+        TextView fancy = text(t("লাইভ সময় • তারিখ • সেকেন্ড", "Live Time • Date • Seconds"), 13, false, Color.rgb(203, 213, 225)); fancy.setGravity(Gravity.CENTER); clock.addView(fancy);
+        root.addView(clock);
+        updateClock();
+    }
+
+    private void updateClock() {
+        if (clockTime == null || clockDate == null || clockSecond == null) return;
+        Date now = new Date();
+        Locale locale = bangla ? new Locale("bn", "BD") : Locale.ENGLISH;
+        clockTime.setText(new SimpleDateFormat("hh:mm", Locale.US).format(now));
+        clockSecond.setText(":" + new SimpleDateFormat("ss", Locale.US).format(now));
+        String ampm = new SimpleDateFormat("a", Locale.US).format(now);
+        String date = new SimpleDateFormat("EEEE, dd MMM yyyy", locale).format(now);
+        clockDate.setText(date + " • " + ampm);
+    }
+
+    private void showInfoStep(LinearLayout root) {
+        LinearLayout info = darkCard();
+        info.addView(text(t("জরিপ তথ্য", "Survey Information"), 21, true, Color.WHITE));
+        info.addView(text(t("নামবিহীন জরিপ। নাম, কর্মী আইডি, লাইন নম্বর, মোবাইল নম্বর বা স্বাক্ষর লিখবেন না।", "Anonymous survey. Do not write name, employee ID, line number, mobile number, or signature."), 14, false, Color.rgb(253, 224, 171)));
+        EditText year = input(t("জরিপের বছর (2026)", "Survey year (2026)")); year.setText(yearText); info.addView(year);
+        EditText unit = input(t("কারখানা/ইউনিট (ঐচ্ছিক)", "Factory/Unit (optional)")); unit.setText(unitText); info.addView(unit);
+        LinearLayout periodRow = row();
+        Button p1 = chip(t("জানুয়ারি-জুন", "January-June"), periodKey.equals("JAN_JUN")); Button p2 = chip(t("জুলাই-ডিসেম্বর", "July-December"), periodKey.equals("JUL_DEC"));
+        p1.setOnClickListener(v -> { periodKey = "JAN_JUN"; styleChip(p1, true); styleChip(p2, false); });
+        p2.setOnClickListener(v -> { periodKey = "JUL_DEC"; styleChip(p1, false); styleChip(p2, true); });
+        periodRow.addView(p1); periodRow.addView(p2); info.addView(periodRow); root.addView(info);
+        root.addView(spacer());
+        Button next = primaryButton(t("সেভ করে শুরু করুন", "Save and Start")); next.setOnClickListener(v -> { yearText = year.getText().toString(); unitText = unit.getText().toString(); step = 1; showStep(); }); root.addView(next);
+        Button results = secondaryButton(t("ফলাফল দেখুন", "View Results")); results.setOnClickListener(v -> showResults()); root.addView(results);
+        Button admin = secondaryButton(t("অ্যাডমিন প্যানেল", "Admin Panel")); admin.setOnClickListener(v -> showAdminLogin()); root.addView(admin);
+    }
+
+    private void showQuestionStep(LinearLayout root, int idx) {
+        LinearLayout q = darkCard();
+        TextView badge = text(t("প্রশ্ন ", "Question ") + (idx + 1) + "/10", 14, true, Color.WHITE); badge.setBackground(gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999)); badge.setGravity(Gravity.CENTER); badge.setPadding(18, 10, 18, 10); q.addView(badge);
+        q.setMinimumHeight(360); q.addView(text(questions()[idx], 24, true, Color.WHITE));
+        q.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট • ৪ = সন্তুষ্ট • ৩ = মোটামুটি • ২ = অসন্তুষ্ট • ১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied • 4 = Satisfied • 3 = Moderate • 2 = Dissatisfied • 1 = Highly dissatisfied"), 13, false, Color.rgb(203, 213, 225)));
+        String[] labels = {"5", "4", "3", "2", "1", "N/A"};
+        String[] meaningsBn = {"অত্যন্ত সন্তুষ্ট", "সন্তুষ্ট", "মোটামুটি", "অসন্তুষ্ট", "অত্যন্ত অসন্তুষ্ট", "প্রযোজ্য নয়"};
+        String[] meaningsEn = {"Highly satisfied", "Satisfied", "Moderate", "Dissatisfied", "Highly dissatisfied", "Not applicable"};
+        List<Button> buttons = new ArrayList<>();
+        for (int i = 0; i < labels.length; i++) {
+            String label = labels[i]; int value = label.equals("N/A") ? 0 : Integer.parseInt(label);
+            Button b = optionButton(label + "  •  " + (bangla ? meaningsBn[i] : meaningsEn[i]), ratings[idx] == value); buttons.add(b);
+            b.setOnClickListener(v -> { ratings[idx] = value; for (Button x : buttons) styleOption(x, x == b); });
+            q.addView(b);
+        }
+        root.addView(q);
+        LinearLayout guide = darkCard(); guide.addView(text(t("মূল্যায়ন নির্দেশনা", "Rating Guide"), 17, true, Color.WHITE)); guide.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট\n৪ = সন্তুষ্ট\n৩ = মোটামুটি\n২ = অসন্তুষ্ট\n১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied\n4 = Satisfied\n3 = Moderate\n2 = Dissatisfied\n1 = Highly dissatisfied"), 15, false, Color.rgb(203, 213, 225))); root.addView(guide);
+        root.addView(spacer());
+        Button next = primaryButton(idx == 9 ? t("সেভ করে পরের ধাপ", "Save and Next Step") : t("সেভ করে পরের প্রশ্ন", "Save and Next Question"));
+        next.setOnClickListener(v -> { if (ratings[idx] == -1) { Toast.makeText(this, t("আগে একটি মূল্যায়ন নির্বাচন করুন", "Please select a rating first"), Toast.LENGTH_SHORT).show(); return; } prefs.edit().putInt("rating_" + idx, ratings[idx]).apply(); step++; showStep(); });
+        root.addView(next);
+        Button back = secondaryButton(t("আগের ধাপ", "Previous Step")); back.setOnClickListener(v -> { step--; showStep(); }); root.addView(back);
+    }
+
+    private void showProblemStep(LinearLayout root) {
+        LinearLayout prob = darkCard();
+        prob.addView(text(t("বেশি দেখা যায় এমন সমস্যা", "Common Problems"), 21, true, Color.WHITE));
+        prob.addView(text(t("যেগুলো প্রযোজ্য, সেগুলোতে টিক দিন।", "Select all that apply."), 14, false, Color.rgb(203, 213, 225)));
+        for (int i = 0; i < problems().length; i++) {
+            final int idx = i; CheckBox c = new CheckBox(this); c.setText(problems()[i]); c.setTextSize(16); c.setTextColor(Color.rgb(241, 245, 249)); c.setChecked(problemSelected[i]); c.setOnCheckedChangeListener((buttonView, isChecked) -> problemSelected[idx] = isChecked); prob.addView(c);
+        }
+        root.addView(prob);
+        root.addView(spacer());
+        Button next = primaryButton(t("সেভ করে পরের ধাপ", "Save and Next Step")); next.setOnClickListener(v -> { step = 12; showStep(); }); root.addView(next);
+        Button back = secondaryButton(t("আগের প্রশ্ন", "Previous Question")); back.setOnClickListener(v -> { step = 10; showStep(); }); root.addView(back);
+    }
+
+    private void showCommentStep(LinearLayout root) {
+        LinearLayout comments = darkCard();
+        comments.addView(text(t("আপনার মতামত", "Your Opinion"), 21, true, Color.WHITE));
+        EditText best = input(t("সবচেয়ে ভালো বিষয়", "Best area")); best.setText(bestText); comments.addView(best);
+        EditText improve = input(t("সবচেয়ে বেশি উন্নতি প্রয়োজন", "Area needing most improvement")); improve.setText(improveText); comments.addView(improve);
+        EditText suggestion = input(t("উন্নয়নমূলক পরামর্শ", "Improvement suggestion")); suggestion.setText(suggestionText); comments.addView(suggestion);
+        root.addView(comments);
+        root.addView(spacer());
+        Button next = primaryButton(t("সেভ করে শেষ ধাপ", "Save and Final Step")); next.setOnClickListener(v -> { saveComments(best, improve, suggestion); step = 13; showStep(); }); root.addView(next);
+        Button back = secondaryButton(t("আগের ধাপ", "Previous Step")); back.setOnClickListener(v -> { saveComments(best, improve, suggestion); step = 11; showStep(); }); root.addView(back);
+    }
+
+    private void saveComments(EditText best, EditText improve, EditText suggestion) { bestText = best.getText().toString(); improveText = improve.getText().toString(); suggestionText = suggestion.getText().toString(); }
+
+    private void showOverallStep(LinearLayout root) {
+        LinearLayout over = card(Color.rgb(76, 29, 149), Color.rgb(190, 24, 93), Color.rgb(249, 115, 22));
+        over.addView(text(t("সামগ্রিক সন্তুষ্টি", "Overall Satisfaction"), 23, true, Color.WHITE));
+        over.addView(text(t("শেষে আপনার সামগ্রিক মূল্যায়ন দিন।", "Please give your overall rating."), 15, false, Color.WHITE));
+        LinearLayout orow = row(); List<Button> obuttons = new ArrayList<>();
+        for (int n = 5; n >= 1; n--) { final int val = n; Button b = chip(String.valueOf(n), overall == val); obuttons.add(b); b.setOnClickListener(v -> { overall = val; for (Button x : obuttons) styleChip(x, x == b); }); orow.addView(b); }
+        over.addView(orow); root.addView(over);
+        root.addView(spacer());
+        Button submit = primaryButton(t("জরিপ জমা দিন", "Submit Survey")); submit.setOnClickListener(v -> submitStep()); root.addView(submit);
+        Button back = secondaryButton(t("আগের ধাপ", "Previous Step")); back.setOnClickListener(v -> { step = 12; showStep(); }); root.addView(back);
+    }
+
+    private void submitStep() {
+        int total = 0, max = 0; StringBuilder scores = new StringBuilder();
+        for (int r : ratings) { if (r == -1) { Toast.makeText(this, t("সব প্রশ্নে মূল্যায়ন দিন", "Please rate all questions"), Toast.LENGTH_SHORT).show(); return; } scores.append(r == 0 ? "N/A" : r).append(";"); if (r > 0) { total += r; max += 5; } }
+        if (overall == 0) { Toast.makeText(this, t("সামগ্রিক সন্তুষ্টি নির্বাচন করুন", "Please select overall satisfaction"), Toast.LENGTH_SHORT).show(); return; }
+        StringBuilder probs = new StringBuilder(); for (int i = 0; i < problemSelected.length; i++) if (problemSelected[i]) probs.append(problemsBn[i]).append(" | ");
+        String time = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+        String row = time + "," + clean(yearText) + "," + clean(periodLabel()) + "," + clean(unitText) + "," + scores + "," + total + "," + max + "," + overall + "," + clean(probs.toString()) + "," + clean(bestText) + "," + clean(improveText) + "," + clean(suggestionText);
+        prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putString("pending_rows", row + "\n" + prefs.getString("pending_rows", "")).apply();
+        syncPendingCentral(false);
+        Toast.makeText(this, t("ধন্যবাদ! আপনার মতামত জমা হয়েছে।", "Thank you! Your opinion has been submitted."), Toast.LENGTH_LONG).show();
+        showResults();
+    }
+
+    private void showAdminLogin() {
+        LinearLayout root = screenRoot();
+        LinearLayout hero = card(Color.rgb(69, 26, 3), Color.rgb(180, 83, 9), Color.rgb(124, 58, 237));
+        hero.addView(text("BGL ADMIN", 15, true, Color.rgb(253, 224, 171)));
+        hero.addView(text(t("অ্যাডমিন প্যানেল", "Admin Panel"), 30, true, Color.WHITE));
+        hero.addView(text(t("জরিপ অংশগ্রহণ ও রিপোর্ট দেখুন", "View survey participation and reports"), 15, false, Color.WHITE));
+        root.addView(hero);
+        LinearLayout login = darkCard();
+        login.addView(text(t("অ্যাডমিন লগইন", "Admin Login"), 22, true, Color.WHITE));
+        login.addView(text(t("ডিফল্ট PIN: 1234", "Default PIN: 1234"), 14, false, Color.rgb(253, 224, 171)));
+        EditText pin = input(t("অ্যাডমিন PIN দিন", "Enter admin PIN")); pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD); login.addView(pin);
+        root.addView(login);
+        root.addView(spacer());
+        Button enter = primaryButton(t("অ্যাডমিন প্যানেলে ঢুকুন", "Enter Admin Panel"));
+        enter.setOnClickListener(v -> {
+            String saved = prefs.getString("admin_pin", "1234");
+            if (pin.getText().toString().trim().equals(saved)) showAdminPanel(); else Toast.makeText(this, t("ভুল PIN", "Wrong PIN"), Toast.LENGTH_SHORT).show();
+        });
+        root.addView(enter);
+        Button back = secondaryButton(t("জরিপে ফিরুন", "Back to Survey")); back.setOnClickListener(v -> showStep()); root.addView(back);
+    }
+
+    private void showAdminPanel() {
+        LinearLayout root = screenRoot();
+        String rows = prefs.getString("rows", "");
+        String[] lines = rows.isEmpty() ? new String[0] : rows.trim().split("\n");
+        int total = 0, max = 0, today = 0;
+        String todayText = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
+        for (String line : lines) {
+            String[] p = line.split(",", -1);
+            if (p.length > 6) { total += safeInt(p[5]); max += safeInt(p[6]); }
+            if (p.length > 0 && p[0].startsWith(todayText)) today++;
+        }
+        int pct = max == 0 ? 0 : Math.round(total * 100f / max);
+        LinearLayout hero = card(Color.rgb(69, 26, 3), Color.rgb(180, 83, 9), Color.rgb(124, 58, 237));
+        hero.addView(text("BGL ADMIN DASHBOARD", 14, true, Color.rgb(253, 224, 171)));
+        hero.addView(text(t("জরিপ অংশগ্রহণ রিপোর্ট", "Survey Participation Report"), 27, true, Color.WHITE));
+        hero.addView(text(t("অংশগ্রহণকারীর সংখ্যা, তারিখ ও সময়", "Participant count, date and time"), 15, false, Color.WHITE));
+        root.addView(hero);
+        LinearLayout stats = row();
+        stats.addView(statBox(t("মোট অংশগ্রহণ", "Total"), String.valueOf(lines.length)));
+        stats.addView(statBox(t("আজকে", "Today"), String.valueOf(today)));
+        stats.addView(statBox(t("সন্তুষ্টি", "Satisfaction"), pct + "%"));
+        root.addView(stats);
+        LinearLayout central = darkCard();
+        central.addView(text(t("Central Submit সেটিংস", "Central Submit Settings"), 20, true, Color.WHITE));
+        String pending = prefs.getString("pending_rows", "");
+        int pendingCount = pending.isEmpty() ? 0 : pending.trim().split("\n").length;
+        central.addView(text(t("Pending sync: ", "Pending sync: ") + pendingCount, 15, true, Color.rgb(253, 224, 171)));
+        EditText supaUrl = input("Supabase URL"); supaUrl.setText(prefs.getString("supabase_url", "")); central.addView(supaUrl);
+        EditText supaKey = input("Supabase anon key"); supaKey.setText(prefs.getString("supabase_key", "")); central.addView(supaKey);
+        EditText supaTable = input("Table name"); supaTable.setText(prefs.getString("supabase_table", "survey_responses")); central.addView(supaTable);
+        Button saveCentral = primaryButton(t("Central সেটিংস সেভ করুন", "Save Central Settings"));
+        saveCentral.setOnClickListener(v -> { prefs.edit().putString("supabase_url", supaUrl.getText().toString().trim()).putString("supabase_key", supaKey.getText().toString().trim()).putString("supabase_table", supaTable.getText().toString().trim().isEmpty() ? "survey_responses" : supaTable.getText().toString().trim()).apply(); Toast.makeText(this, t("সেটিংস সেভ হয়েছে", "Settings saved"), Toast.LENGTH_SHORT).show(); });
+        central.addView(saveCentral);
+        Button syncNow = secondaryButton(t("Pending sync করুন", "Sync Pending")); syncNow.setOnClickListener(v -> syncPendingCentral(true)); central.addView(syncNow);
+        root.addView(central);
+        LinearLayout list = darkCard();
+        list.addView(text(t("অংশগ্রহণের সময় ও তারিখ", "Participation Date & Time"), 20, true, Color.WHITE));
+        if (lines.length == 0) list.addView(text(t("এখনো কেউ জরিপে অংশ নেয়নি।", "No one has participated yet."), 15, false, Color.rgb(203, 213, 225)));
+        for (int i = 0; i < lines.length; i++) {
+            String[] p = lines[i].split(",", -1);
+            String when = p.length > 0 ? p[0] : "";
+            String unit = p.length > 3 ? p[3] : "";
+            String overallText = p.length > 7 ? p[7] : "";
+            LinearLayout item = darkCard();
+            item.addView(text("#" + (i + 1) + "  •  " + when, 17, true, Color.WHITE));
+            item.addView(text(t("ইউনিট: ", "Unit: ") + (unit.isEmpty() ? t("দেওয়া হয়নি", "Not given") : unit) + "  •  " + t("সামগ্রিক: ", "Overall: ") + overallText + "/5", 14, false, Color.rgb(203, 213, 225)));
+            list.addView(item);
+        }
+        root.addView(list);
+        Button share = primaryButton(t("CSV রিপোর্ট শেয়ার করুন", "Share CSV Report")); share.setOnClickListener(v -> shareCsv(rows)); root.addView(share);
+        Button back = secondaryButton(t("জরিপে ফিরুন", "Back to Survey")); back.setOnClickListener(v -> showStep()); root.addView(back);
+    }
+
+    private void syncPendingCentral(boolean showToast) {
+        String url = prefs.getString("supabase_url", "").trim();
+        String key = prefs.getString("supabase_key", "").trim();
+        String table = prefs.getString("supabase_table", "survey_responses").trim();
+        String pending = prefs.getString("pending_rows", "");
+        if (url.isEmpty() || key.isEmpty() || pending.isEmpty()) { if (showToast) Toast.makeText(this, t("Supabase সেটিংস বা pending data নেই", "No Supabase settings or pending data"), Toast.LENGTH_SHORT).show(); return; }
+        new Thread(() -> {
+            String[] lines = pending.trim().split("\n");
+            StringBuilder remaining = new StringBuilder();
+            int ok = 0;
+            for (String line : lines) {
+                if (postCentralRow(url, key, table, line)) ok++; else remaining.append(line).append("\n");
+            }
+            prefs.edit().putString("pending_rows", remaining.toString()).apply();
+            final int okCount = ok; final int totalCount = lines.length;
+            runOnUiThread(() -> { Toast.makeText(this, t("Central sync: ", "Central sync: ") + okCount + "/" + totalCount, Toast.LENGTH_LONG).show(); });
+        }).start();
+    }
+
+    private boolean postCentralRow(String baseUrl, String key, String table, String row) {
+        HttpURLConnection conn = null;
+        try {
+            String cleanBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+            URL url = new URL(cleanBase + "/rest/v1/" + table);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST"); conn.setConnectTimeout(10000); conn.setReadTimeout(10000); conn.setDoOutput(true);
+            conn.setRequestProperty("apikey", key); conn.setRequestProperty("Authorization", "Bearer " + key); conn.setRequestProperty("Content-Type", "application/json"); conn.setRequestProperty("Prefer", "return=minimal");
+            byte[] body = centralJson(row).getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = conn.getOutputStream()) { os.write(body); }
+            int code = conn.getResponseCode();
+            return code >= 200 && code < 300;
+        } catch (Exception e) {
+            return false;
+        } finally { if (conn != null) conn.disconnect(); }
+    }
+
+    private String centralJson(String row) {
+        String[] p = row.split(",", -1);
+        return "{\"submitted_at\":\"" + json(get(p,0)) + "\",\"survey_year\":\"" + json(get(p,1)) + "\",\"period\":\"" + json(get(p,2)) + "\",\"unit\":\"" + json(get(p,3)) + "\",\"scores\":\"" + json(get(p,4)) + "\",\"total_score\":" + safeInt(get(p,5)) + ",\"max_score\":" + safeInt(get(p,6)) + ",\"overall\":" + safeInt(get(p,7)) + ",\"problems\":\"" + json(get(p,8)) + "\",\"best_area\":\"" + json(get(p,9)) + "\",\"improvement_area\":\"" + json(get(p,10)) + "\",\"suggestion\":\"" + json(get(p,11)) + "\"}";
+    }
+    private String get(String[] p, int i) { return i < p.length ? p[i] : ""; }
+    private String json(String s) { return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\""); }
+
+    private void showResults() {
+        LinearLayout root = screenRoot();
+        addHeader(root, t("জরিপ ফলাফল", "Survey Results"));
+        addSurveyWidget(root);
+        String rows = prefs.getString("rows", ""); int count = rows.isEmpty() ? 0 : rows.trim().split("\n").length; int total = 0, max = 0;
+        if (!rows.isEmpty()) for (String line : rows.trim().split("\n")) { String[] p = line.split(",", -1); if (p.length > 6) { total += safeInt(p[5]); max += safeInt(p[6]); } }
+        int pct = max == 0 ? 0 : Math.round(total * 100f / max);
+        LinearLayout hero = card(Color.rgb(49, 46, 129), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22));
+        hero.addView(text(t("সন্তুষ্টি হার", "Satisfaction Rate"), 15, true, Color.WHITE)); hero.addView(text(pct + "%", 52, true, Color.WHITE)); hero.addView(text(grade(pct), 20, true, Color.WHITE)); hero.addView(text(t("মোট উত্তর: ", "Total responses: ") + count, 16, false, Color.WHITE)); root.addView(hero);
+        LinearLayout barCard = darkCard(); ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); bar.setMax(100); bar.setProgress(pct); barCard.addView(bar); barCard.addView(text(t("সন্তুষ্টি হার = (মোট প্রাপ্ত স্কোর ÷ সর্বোচ্চ সম্ভাব্য স্কোর) × ১০০", "Satisfaction rate = (total score ÷ maximum possible score) × 100"), 13, false, Color.rgb(203, 213, 225))); root.addView(barCard);
+        LinearLayout list = darkCard(); list.addView(text(t("জমা হওয়া উত্তর", "Submitted Responses"), 19, true, Color.WHITE)); list.addView(text(rows.isEmpty() ? t("এখনো কোনো উত্তর জমা হয়নি।", "No response submitted yet.") : rows, 13, false, Color.rgb(203, 213, 225))); root.addView(list);
+        root.addView(spacer());
+        Button share = primaryButton(t("CSV শেয়ার করুন", "Share CSV")); share.setOnClickListener(v -> shareCsv(rows)); root.addView(share);
+        Button admin = secondaryButton(t("অ্যাডমিন প্যানেল", "Admin Panel")); admin.setOnClickListener(v -> showAdminLogin()); root.addView(admin);
+        Button back = secondaryButton(t("নতুন জরিপ", "New Survey")); back.setOnClickListener(v -> showSurvey()); root.addView(back);
+    }
+
+    private void shareCsv(String rows) { Intent intent = new Intent(Intent.ACTION_SEND); intent.setType("text/plain"); intent.putExtra(Intent.EXTRA_SUBJECT, "RMG Survey Results"); intent.putExtra(Intent.EXTRA_TEXT, "time,year,period,unit,scores,total,max,overall,problems,best,improve,suggestion\n" + rows); startActivity(Intent.createChooser(intent, "Share survey results")); }
+    private String grade(int pct) { if (pct >= 90) return t("চমৎকার", "Excellent"); if (pct >= 80) return t("ভালো", "Good"); if (pct >= 70) return t("সন্তোষজনক", "Satisfactory"); if (pct >= 60) return t("উন্নয়ন প্রয়োজন", "Improvement needed"); return t("তাৎক্ষণিক সংশোধনমূলক ব্যবস্থা প্রয়োজন", "Immediate corrective action needed"); }
+    private int safeInt(String s) { try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; } }
+    private String clean(String s) { return s == null ? "" : s.replace(",", " ").replace("\n", " ").trim(); }
+
+    private View spacer() { View v = new View(this); v.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1)); return v; }
+    private LinearLayout card(int c1, int c2, int c3) { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(26, 24, 26, 24); l.setBackground(gradient(c1, c2, c3, 28)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, 18); l.setLayoutParams(p); return l; }
+    private LinearLayout darkCard() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(24, 22, 24, 22); GradientDrawable g = gradient(Color.argb(235, 15, 23, 42), Color.argb(235, 30, 27, 75), 28); g.setStroke(2, Color.rgb(124, 58, 237)); l.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, 16); l.setLayoutParams(p); return l; }
+    private LinearLayout row() { LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setGravity(Gravity.CENTER); return r; }
+    private GradientDrawable gradient(int c1, int c2, int radius) { return gradient(c1, c2, c2, radius); }
+    private GradientDrawable gradient(int c1, int c2, int c3, int radius) { GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2, c3}); g.setCornerRadius(radius); return g; }
+    private Button chip(String label, boolean selected) { Button b = new Button(this); b.setText(label); b.setTextSize(15); b.setPadding(16, 10, 16, 10); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins(4, 6, 4, 6); b.setLayoutParams(p); styleChip(b, selected); return b; }
+    private void styleChip(Button b, boolean selected) { b.setTextColor(selected ? Color.WHITE : Color.rgb(221, 214, 254)); b.setBackground(selected ? gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.rgb(30, 41, 59), Color.rgb(51, 65, 85), 999)); }
+    private Button optionButton(String s, boolean selected) { Button b = new Button(this); b.setText(s); b.setTextSize(17); b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); b.setPadding(24, 18, 24, 18); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); b.setLayoutParams(p); styleOption(b, selected); return b; }
+    private void styleOption(Button b, boolean selected) { b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); b.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 22) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 22); g.setStroke(2, selected ? Color.rgb(125, 211, 252) : Color.rgb(71, 85, 105)); b.setBackground(g); }
+    private Button primaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(18); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextColor(Color.WHITE); b.setBackground(gradient(Color.rgb(124, 58, 237), Color.rgb(236, 72, 153), Color.rgb(249, 115, 22), 999)); b.setPadding(16, 20, 16, 20); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 8, 0, 10); b.setLayoutParams(p); return b; }
+    private Button secondaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(16); b.setTextColor(Color.rgb(221, 214, 254)); b.setBackground(gradient(Color.rgb(30, 41, 59), Color.rgb(15, 23, 42), 999)); b.setPadding(16, 16, 16, 16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 4, 0, 10); b.setLayoutParams(p); return b; }
+    private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); t.setPadding(0, 8, 0, 6); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
+    private EditText input(String hint) { EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(Color.rgb(148, 163, 184)); e.setTextColor(Color.WHITE); e.setTextSize(16); e.setPadding(20, 18, 20, 18); e.setBackground(gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 18)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); e.setLayoutParams(p); return e; }
+
+    public static class AnimatedBackgroundView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private long start = System.currentTimeMillis();
+        public AnimatedBackgroundView(Context context) { super(context); setBackgroundColor(Color.rgb(2, 6, 23)); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth(); float h = getHeight(); float t = (System.currentTimeMillis() - start) / 1000f;
+            paint.setStyle(Paint.Style.FILL);
+            drawGlow(canvas, w * (0.22f + 0.08f * (float)Math.sin(t * 0.7)), h * (0.18f + 0.06f * (float)Math.cos(t * 0.5)), w * 0.42f, Color.argb(90, 124, 58, 237));
+            drawGlow(canvas, w * (0.82f + 0.06f * (float)Math.cos(t * 0.6)), h * (0.28f + 0.08f * (float)Math.sin(t * 0.4)), w * 0.36f, Color.argb(80, 236, 72, 153));
+            drawGlow(canvas, w * (0.45f + 0.10f * (float)Math.sin(t * 0.35)), h * (0.82f + 0.05f * (float)Math.cos(t * 0.8)), w * 0.46f, Color.argb(70, 249, 115, 22));
+            paint.setColor(Color.argb(120, 255, 255, 255));
+            for (int i = 0; i < 42; i++) {
+                float x = (float)((i * 97 + t * (18 + (i % 7) * 5)) % (w + 80)) - 40;
+                float y = (float)((i * 61 + Math.sin(t + i) * 24) % (h + 40));
+                canvas.drawCircle(x, y, 2 + (i % 4), paint);
+            }
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3);
+            for (int i = 0; i < 4; i++) {
+                paint.setColor(Color.argb(55, 196, 181, 253));
+                float y = h * (0.18f + i * 0.2f) + (float)Math.sin(t * 1.3 + i) * 18;
+                canvas.drawLine(0, y, w, y + (float)Math.cos(t + i) * 28, paint);
+            }
+            postInvalidateDelayed(33);
+        }
+        private void drawGlow(Canvas canvas, float x, float y, float radius, int color) { paint.setColor(color); canvas.drawCircle(x, y, radius, paint); }
+    }
+}
