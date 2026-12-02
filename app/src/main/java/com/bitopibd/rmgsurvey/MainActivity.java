@@ -298,8 +298,9 @@ public class MainActivity extends Activity {
         LinearLayout qTop = row(); qTop.setGravity(Gravity.CENTER_VERTICAL);
         TextView qText = text(questions()[idx], 24, true, Color.WHITE); qText.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); qTop.addView(qText);
         Button play = chip("▶", false); play.setTextSize(22); play.setContentDescription(t("প্রশ্ন শুনুন", "Listen to question")); play.setOnClickListener(v -> speakQuestion(idx)); qTop.addView(play);
+        Button pause = chip("⏸", false); pause.setTextSize(22); pause.setContentDescription(t("ভয়েস থামান", "Pause voice")); pause.setOnClickListener(v -> { stopVoice(); Toast.makeText(this, t("ভয়েস থামানো হয়েছে", "Voice paused"), Toast.LENGTH_SHORT).show(); }); qTop.addView(pause);
         q.addView(qTop);
-        q.addView(text(t("▶ চাপলে নারী কণ্ঠে প্রশ্ন ও অপশন শোনা যাবে", "Tap ▶ to hear the question and options in a female voice"), 13, true, Color.rgb(253, 224, 171)));
+        q.addView(text(t("▶ চাপলে শুনুন • ⏸ চাপলে থামান", "Tap ▶ to listen • Tap ⏸ to pause"), 13, true, Color.rgb(253, 224, 171)));
         q.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট • ৪ = সন্তুষ্ট • ৩ = মোটামুটি • ২ = অসন্তুষ্ট • ১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied • 4 = Satisfied • 3 = Moderate • 2 = Dissatisfied • 1 = Highly dissatisfied"), 13, false, Color.rgb(203, 213, 225)));
         String[] labels = {"5", "4", "3", "2", "1", "N/A"};
         String[] meaningsBn = {"অত্যন্ত সন্তুষ্ট", "সন্তুষ্ট", "মোটামুটি", "অসন্তুষ্ট", "অত্যন্ত অসন্তুষ্ট", "প্রযোজ্য নয়"};
