@@ -207,8 +207,12 @@ public class MainActivity extends Activity {
         bn.setOnClickListener(v -> { bangla = true; prefs.edit().putBoolean("bangla", true).apply(); showStep(); });
         en.setOnClickListener(v -> { bangla = false; prefs.edit().putBoolean("bangla", false).apply(); showStep(); });
         langRow.addView(bn); langRow.addView(en); hero.addView(langRow);
-        hero.addView(text("RMG Survey", compact() ? 12 : 15, true, Color.rgb(196, 181, 253)));
-        hero.addView(text(t("অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ", "Internal Customer Satisfaction Survey"), tiny() ? 20 : (compact() ? 23 : 27), true, Color.WHITE));
+        LinearLayout titleRow = row(); titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) ((compact() ? 54 : 66) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
+        LinearLayout titleCol = new LinearLayout(this); titleCol.setOrientation(LinearLayout.VERTICAL); titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        titleCol.addView(text("Koda • RMG Survey", compact() ? 12 : 15, true, Color.rgb(196, 181, 253)));
+        titleCol.addView(text(t("অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ", "Internal Customer Satisfaction Survey"), tiny() ? 19 : (compact() ? 22 : 27), true, Color.WHITE));
+        titleRow.addView(titleCol); hero.addView(titleRow);
         hero.addView(text(subtitle, compact() ? 13 : 15, true, Color.rgb(255, 237, 213)));
         root.addView(hero);
     }
@@ -549,6 +553,39 @@ public class MainActivity extends Activity {
     private Button secondaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 14 : 16); b.setTextColor(Color.rgb(221, 214, 254)); b.setBackground(gradient(Color.rgb(30, 41, 59), Color.rgb(15, 23, 42), 999)); b.setPadding(14, compact() ? 11 : 16, 14, compact() ? 11 : 16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 3, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
     private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); t.setPadding(0, compact() ? 5 : 8, 0, compact() ? 4 : 6); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
     private EditText input(String hint) { EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(Color.rgb(148, 163, 184)); e.setTextColor(Color.WHITE); e.setTextSize(compact() ? 15 : 16); e.setPadding(18, compact() ? 12 : 18, 18, compact() ? 12 : 18); e.setBackground(gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 18)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); e.setLayoutParams(p); return e; }
+
+    public static class KodaAvatarView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final long start = System.currentTimeMillis();
+        public KodaAvatarView(Context context) { super(context); setContentDescription("Koda avatar"); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth(); float h = getHeight(); float cx = w / 2f; float cy = h / 2f;
+            float t = (System.currentTimeMillis() - start) / 1000f;
+            float bob = (float) Math.sin(t * 2.4f) * h * 0.035f;
+            float r = Math.min(w, h) * 0.38f;
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Color.argb(70, 249, 115, 22)); canvas.drawCircle(cx, cy + bob, r * 1.28f, paint);
+            paint.setColor(Color.rgb(255, 243, 214));
+            for (int i = 0; i < 18; i++) { double a = i * Math.PI * 2 / 18 + Math.sin(t + i) * 0.03; canvas.drawCircle(cx + (float)Math.cos(a) * r * 0.92f, cy + bob + (float)Math.sin(a) * r * 0.92f, r * 0.16f, paint); }
+            canvas.drawCircle(cx, cy + bob, r, paint);
+            paint.setColor(Color.WHITE); canvas.drawOval(cx - r * 0.62f, cy + bob - r * 0.48f, cx + r * 0.62f, cy + bob + r * 0.55f, paint);
+            boolean blink = (t % 3.2f) < 0.12f;
+            paint.setColor(Color.rgb(17, 24, 39));
+            float eyeY = cy + bob - r * 0.08f; float eyeH = blink ? r * 0.03f : r * 0.13f;
+            canvas.drawOval(cx - r * 0.34f, eyeY - eyeH, cx - r * 0.16f, eyeY + eyeH, paint);
+            canvas.drawOval(cx + r * 0.16f, eyeY - eyeH, cx + r * 0.34f, eyeY + eyeH, paint);
+            paint.setColor(Color.WHITE); canvas.drawCircle(cx - r * 0.27f, eyeY - r * 0.04f, r * 0.035f, paint); canvas.drawCircle(cx + r * 0.23f, eyeY - r * 0.04f, r * 0.035f, paint);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Math.max(2f, r * 0.055f)); paint.setStrokeCap(Paint.Cap.ROUND); paint.setColor(Color.rgb(17, 24, 39));
+            canvas.drawArc(cx - r * 0.22f, cy + bob + r * 0.08f, cx + r * 0.22f, cy + bob + r * 0.34f, 15, 150, false, paint);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Color.argb(190, 244, 114, 182));
+            canvas.drawOval(cx - r * 0.55f, cy + bob + r * 0.12f, cx - r * 0.32f, cy + bob + r * 0.27f, paint);
+            canvas.drawOval(cx + r * 0.32f, cy + bob + r * 0.12f, cx + r * 0.55f, cy + bob + r * 0.27f, paint);
+            float sx = cx + r * 0.72f; float sy = cy + bob - r * 0.72f + (float)Math.sin(t * 3f) * r * 0.06f;
+            paint.setColor(Color.rgb(250, 204, 21)); canvas.drawCircle(sx, sy, r * 0.09f, paint);
+            paint.setStrokeWidth(Math.max(1.5f, r * 0.035f)); paint.setStyle(Paint.Style.STROKE); canvas.drawLine(sx - r * 0.16f, sy, sx + r * 0.16f, sy, paint); canvas.drawLine(sx, sy - r * 0.16f, sx, sy + r * 0.16f, paint);
+            postInvalidateDelayed(33);
+        }
+    }
 
     public static class AnimatedBackgroundView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
