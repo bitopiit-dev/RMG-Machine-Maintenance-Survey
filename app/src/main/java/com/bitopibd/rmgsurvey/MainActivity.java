@@ -101,6 +101,15 @@ public class MainActivity extends Activity {
         showSurvey();
     }
 
+    @Override protected void onPause() {
+        stopVoice();
+        super.onPause();
+    }
+
+    private void stopVoice() {
+        if (tts != null) tts.stop();
+    }
+
     @Override protected void onDestroy() {
         if (tts != null) { tts.stop(); tts.shutdown(); }
         super.onDestroy();
@@ -192,6 +201,7 @@ public class MainActivity extends Activity {
     }
 
     private void showStep() {
+        stopVoice();
         LinearLayout root = screenRoot();
         addHeader(root, t("প্রতি ধাপে একটি প্রশ্ন • সেভ দিলে পরের প্রশ্ন", "One question per step • Save to continue"));
         addSurveyWidget(root);
@@ -363,6 +373,7 @@ public class MainActivity extends Activity {
     }
 
     private void showAdminLogin() {
+        stopVoice();
         LinearLayout root = screenRoot();
         LinearLayout hero = card(Color.rgb(69, 26, 3), Color.rgb(180, 83, 9), Color.rgb(124, 58, 237));
         hero.addView(text("BGL ADMIN", 15, true, Color.rgb(253, 224, 171)));
@@ -385,6 +396,7 @@ public class MainActivity extends Activity {
     }
 
     private void showAdminPanel() {
+        stopVoice();
         LinearLayout root = screenRoot();
         String rows = prefs.getString("rows", "");
         String[] lines = rows.isEmpty() ? new String[0] : rows.trim().split("\n");
@@ -411,8 +423,8 @@ public class MainActivity extends Activity {
         String pending = prefs.getString("pending_rows", "");
         int pendingCount = pending.isEmpty() ? 0 : pending.trim().split("\n").length;
         central.addView(text(t("Pending sync: ", "Pending sync: ") + pendingCount, 15, true, Color.rgb(253, 224, 171)));
-        EditText supaUrl = input("Firebase Realtime Database URL"); supaUrl.setText(prefs.getString("supabase_url", "")); central.addView(supaUrl);
-        EditText supaKey = input("Firebase key (optional)"); supaKey.setText(prefs.getString("supabase_key", "")); central.addView(supaKey);
+        EditText supaUrl = input("Supabase URL"); supaUrl.setText(prefs.getString("supabase_url", "")); central.addView(supaUrl);
+        EditText supaKey = input("Supabase anon key"); supaKey.setText(prefs.getString("supabase_key", "")); central.addView(supaKey);
         EditText supaTable = input("Table name"); supaTable.setText(prefs.getString("supabase_table", "survey_responses")); central.addView(supaTable);
         Button saveCentral = primaryButton(t("Central সেটিংস সেভ করুন", "Save Central Settings"));
         saveCentral.setOnClickListener(v -> { prefs.edit().putString("supabase_url", supaUrl.getText().toString().trim()).putString("supabase_key", supaKey.getText().toString().trim()).putString("supabase_table", supaTable.getText().toString().trim().isEmpty() ? "survey_responses" : supaTable.getText().toString().trim()).apply(); Toast.makeText(this, t("সেটিংস সেভ হয়েছে", "Settings saved"), Toast.LENGTH_SHORT).show(); });
@@ -442,7 +454,7 @@ public class MainActivity extends Activity {
         String key = prefs.getString("supabase_key", "").trim();
         String table = prefs.getString("supabase_table", "survey_responses").trim();
         String pending = prefs.getString("pending_rows", "");
-        if (url.isEmpty() || pending.isEmpty()) { if (showToast) Toast.makeText(this, t("Supabase সেটিংস বা pending data নেই", "No Firebase settings or pending data"), Toast.LENGTH_SHORT).show(); return; }
+        if (url.isEmpty() || key.isEmpty() || pending.isEmpty()) { if (showToast) Toast.makeText(this, t("Supabase সেটিংস বা pending data নেই", "No Supabase settings or pending data"), Toast.LENGTH_SHORT).show(); return; }
         new Thread(() -> {
             String[] lines = pending.trim().split("\n");
             StringBuilder remaining = new StringBuilder();
@@ -460,10 +472,10 @@ public class MainActivity extends Activity {
         HttpURLConnection conn = null;
         try {
             String cleanBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-            URL url = new URL(cleanBase + "/" + table + ".json");
+            URL url = new URL(cleanBase + "/rest/v1/" + table);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("POST"); conn.setConnectTimeout(10000); conn.setReadTimeout(10000); conn.setDoOutput(true);
-            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setRequestProperty("apikey", key); conn.setRequestProperty("Authorization", "Bearer " + key); conn.setRequestProperty("Content-Type", "application/json"); conn.setRequestProperty("Prefer", "return=minimal");
             byte[] body = centralJson(row).getBytes(StandardCharsets.UTF_8);
             try (OutputStream os = conn.getOutputStream()) { os.write(body); }
             int code = conn.getResponseCode();
@@ -481,6 +493,7 @@ public class MainActivity extends Activity {
     private String json(String s) { return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\""); }
 
     private void showResults() {
+        stopVoice();
         LinearLayout root = screenRoot();
         addHeader(root, t("জরিপ ফলাফল", "Survey Results"));
         addSurveyWidget(root);
