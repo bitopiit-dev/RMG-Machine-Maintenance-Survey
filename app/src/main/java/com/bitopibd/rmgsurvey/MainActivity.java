@@ -208,7 +208,7 @@ public class MainActivity extends Activity {
         en.setOnClickListener(v -> { bangla = false; prefs.edit().putBoolean("bangla", false).apply(); showStep(); });
         langRow.addView(bn); langRow.addView(en); hero.addView(langRow);
         LinearLayout titleRow = row(); titleRow.setGravity(Gravity.CENTER_VERTICAL);
-        KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) ((compact() ? 54 : 66) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
+        KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) (((step >= 1 && step <= 10) ? 44 : (compact() ? 54 : 66)) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
         LinearLayout titleCol = new LinearLayout(this); titleCol.setOrientation(LinearLayout.VERTICAL); titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         titleCol.addView(text("Koda • RMG Survey", compact() ? 12 : 15, true, Color.rgb(196, 181, 253)));
         titleCol.addView(text(t("অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ", "Internal Customer Satisfaction Survey"), tiny() ? 19 : (compact() ? 22 : 27), true, Color.WHITE));
@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
         stopVoice();
         LinearLayout root = screenRoot(true);
         addHeader(root, t("প্রতি ধাপে একটি প্রশ্ন • সেভ দিলে পরের প্রশ্ন", "One question per step • Save to continue"));
-        addSurveyWidget(root);
+        if (!(step >= 1 && step <= 10)) addSurveyWidget(root);
         LinearLayout prog = darkCard();
         int displayStep = Math.min(step + 1, 14);
         prog.addView(text(t("ধাপ ", "Step ") + displayStep + "/14", compact() ? 14 : 16, true, Color.WHITE));
@@ -315,9 +315,9 @@ public class MainActivity extends Activity {
         TextView badge = text(t("প্রশ্ন ", "Question ") + (idx + 1) + "/10", 14, true, Color.WHITE); badge.setBackground(gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999)); badge.setGravity(Gravity.CENTER); badge.setPadding(18, 10, 18, 10); q.addView(badge);
         q.setMinimumHeight(0);
         LinearLayout qTop = row(); qTop.setGravity(Gravity.CENTER_VERTICAL);
-        TextView qText = text(questions()[idx], tiny() ? 18 : (compact() ? 21 : 24), true, Color.WHITE); qText.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); qTop.addView(qText);
-        Button play = chip("▶", false); play.setTextSize(22); play.setContentDescription(t("প্রশ্ন শুনুন", "Listen to question")); play.setOnClickListener(v -> speakQuestion(idx)); qTop.addView(play);
-        Button pause = chip("⏸", false); pause.setTextSize(22); pause.setContentDescription(t("ভয়েস থামান", "Pause voice")); pause.setOnClickListener(v -> { stopVoice(); Toast.makeText(this, t("ভয়েস থামানো হয়েছে", "Voice paused"), Toast.LENGTH_SHORT).show(); }); qTop.addView(pause);
+        TextView qText = text(questions()[idx], tiny() ? 17 : (compact() ? 19 : 22), true, Color.WHITE); qText.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); qTop.addView(qText);
+        Button play = chip("▶", false); play.setTextSize(18); play.setMinWidth(0); play.setMinimumWidth(0); play.setPadding(0, 0, 0, 0); play.setLayoutParams(new LinearLayout.LayoutParams((int)(48 * getResources().getDisplayMetrics().density), (int)(40 * getResources().getDisplayMetrics().density))); play.setContentDescription(t("প্রশ্ন শুনুন", "Listen to question")); play.setOnClickListener(v -> speakQuestion(idx)); qTop.addView(play);
+        Button pause = chip("⏸", false); pause.setTextSize(18); pause.setMinWidth(0); pause.setMinimumWidth(0); pause.setPadding(0, 0, 0, 0); pause.setLayoutParams(new LinearLayout.LayoutParams((int)(48 * getResources().getDisplayMetrics().density), (int)(40 * getResources().getDisplayMetrics().density))); pause.setContentDescription(t("ভয়েস থামান", "Pause voice")); pause.setOnClickListener(v -> { stopVoice(); Toast.makeText(this, t("ভয়েস থামানো হয়েছে", "Voice paused"), Toast.LENGTH_SHORT).show(); }); qTop.addView(pause);
         q.addView(qTop);
         q.addView(text(t("▶ চাপলে শুনুন • ⏸ চাপলে থামান", "Tap ▶ to listen • Tap ⏸ to pause"), 13, true, Color.rgb(253, 224, 171)));
         if (!compact()) q.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট • ৪ = সন্তুষ্ট • ৩ = মোটামুটি • ২ = অসন্তুষ্ট • ১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied • 4 = Satisfied • 3 = Moderate • 2 = Dissatisfied • 1 = Highly dissatisfied"), 13, false, Color.rgb(203, 213, 225)));
@@ -325,11 +325,17 @@ public class MainActivity extends Activity {
         String[] meaningsBn = {"অত্যন্ত সন্তুষ্ট", "সন্তুষ্ট", "মোটামুটি", "অসন্তুষ্ট", "অত্যন্ত অসন্তুষ্ট", "প্রযোজ্য নয়"};
         String[] meaningsEn = {"Highly satisfied", "Satisfied", "Moderate", "Dissatisfied", "Highly dissatisfied", "Not applicable"};
         List<Button> buttons = new ArrayList<>();
-        for (int i = 0; i < labels.length; i++) {
-            String label = labels[i]; int value = label.equals("N/A") ? 0 : Integer.parseInt(label);
-            Button b = optionButton(label + "  •  " + (bangla ? meaningsBn[i] : meaningsEn[i]), ratings[idx] == value); buttons.add(b);
-            b.setOnClickListener(v -> { ratings[idx] = value; for (Button x : buttons) styleOption(x, x == b); });
-            q.addView(b);
+        for (int i = 0; i < labels.length; i += 2) {
+            LinearLayout orow = row(); orow.setGravity(Gravity.CENTER);
+            for (int j = i; j < Math.min(i + 2, labels.length); j++) {
+                String label = labels[j]; int value = label.equals("N/A") ? 0 : Integer.parseInt(label);
+                Button b = optionButton(label + " • " + (bangla ? meaningsBn[j] : meaningsEn[j]), ratings[idx] == value); buttons.add(b);
+                b.setTextSize(compact() ? 13 : 15); b.setGravity(Gravity.CENTER); b.setPadding(8, compact() ? 10 : 14, 8, compact() ? 10 : 14);
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1); bp.setMargins(3, 3, 3, 3); b.setLayoutParams(bp);
+                b.setOnClickListener(v -> { ratings[idx] = value; for (Button x : buttons) styleOption(x, x == b); });
+                orow.addView(b);
+            }
+            q.addView(orow);
         }
         root.addView(q);
         if (!compact()) { LinearLayout guide = darkCard(); guide.addView(text(t("মূল্যায়ন নির্দেশনা", "Rating Guide"), 17, true, Color.WHITE)); guide.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট\n৪ = সন্তুষ্ট\n৩ = মোটামুটি\n২ = অসন্তুষ্ট\n১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied\n4 = Satisfied\n3 = Moderate\n2 = Dissatisfied\n1 = Highly dissatisfied"), 15, false, Color.rgb(203, 213, 225))); root.addView(guide); }
