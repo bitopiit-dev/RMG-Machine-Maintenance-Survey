@@ -170,12 +170,25 @@ public class MainActivity extends Activity {
         showStep();
     }
 
-    private LinearLayout screenRoot() {
+    private int heightDp() { return (int) (getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density); }
+    private boolean compact() { return heightDp() < 780; }
+    private boolean tiny() { return heightDp() < 660; }
+
+    private LinearLayout screenRoot() { return screenRoot(false); }
+
+    private LinearLayout screenRoot(boolean fixed) {
         FrameLayout frame = new FrameLayout(this);
         frame.addView(new AnimatedBackgroundView(this), new FrameLayout.LayoutParams(-1, -1));
-        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
-        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL); root.setPadding(28, 28, 28, 36); root.setMinimumHeight(getResources().getDisplayMetrics().heightPixels); root.setLayoutParams(new LinearLayout.LayoutParams(-1, -1));
-        scroll.addView(root); frame.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(compact() ? 18 : 28, compact() ? 16 : 28, compact() ? 18 : 28, fixed ? 58 : 36);
+        root.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        if (fixed) {
+            frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true);
+            root.setMinimumHeight(getResources().getDisplayMetrics().heightPixels);
+            scroll.addView(root); frame.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        }
         TextView signature = text("@2026 K A Rahman", 13, true, Color.rgb(250, 204, 21));
         signature.setGravity(Gravity.END);
         signature.setPadding(14, 8, 14, 8);
@@ -194,20 +207,20 @@ public class MainActivity extends Activity {
         bn.setOnClickListener(v -> { bangla = true; prefs.edit().putBoolean("bangla", true).apply(); showStep(); });
         en.setOnClickListener(v -> { bangla = false; prefs.edit().putBoolean("bangla", false).apply(); showStep(); });
         langRow.addView(bn); langRow.addView(en); hero.addView(langRow);
-        hero.addView(text("RMG Survey", 15, true, Color.rgb(196, 181, 253)));
-        hero.addView(text(t("অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ", "Internal Customer Satisfaction Survey"), 27, true, Color.WHITE));
-        hero.addView(text(subtitle, 15, true, Color.rgb(255, 237, 213)));
+        hero.addView(text("RMG Survey", compact() ? 12 : 15, true, Color.rgb(196, 181, 253)));
+        hero.addView(text(t("অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ", "Internal Customer Satisfaction Survey"), tiny() ? 20 : (compact() ? 23 : 27), true, Color.WHITE));
+        hero.addView(text(subtitle, compact() ? 13 : 15, true, Color.rgb(255, 237, 213)));
         root.addView(hero);
     }
 
     private void showStep() {
         stopVoice();
-        LinearLayout root = screenRoot();
+        LinearLayout root = screenRoot(true);
         addHeader(root, t("প্রতি ধাপে একটি প্রশ্ন • সেভ দিলে পরের প্রশ্ন", "One question per step • Save to continue"));
         addSurveyWidget(root);
         LinearLayout prog = darkCard();
         int displayStep = Math.min(step + 1, 14);
-        prog.addView(text(t("ধাপ ", "Step ") + displayStep + "/14", 16, true, Color.WHITE));
+        prog.addView(text(t("ধাপ ", "Step ") + displayStep + "/14", compact() ? 14 : 16, true, Color.WHITE));
         ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); progress.setMax(14); progress.setProgress(displayStep); prog.addView(progress);
         root.addView(prog);
         if (step == 0) showInfoStep(root);
@@ -222,10 +235,10 @@ public class MainActivity extends Activity {
         int pct = answered * 10;
         LinearLayout widget = card(Color.rgb(8, 47, 73), Color.rgb(14, 116, 144), Color.rgb(124, 58, 237));
         LinearLayout top = row(); top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView icon = text("✓", 30, true, Color.WHITE); icon.setBackground(gradient(Color.rgb(34, 197, 94), Color.rgb(14, 165, 233), 999)); icon.setGravity(Gravity.CENTER); icon.setPadding(22, 10, 22, 10); top.addView(icon);
+        TextView icon = text("✓", compact() ? 24 : 30, true, Color.WHITE); icon.setBackground(gradient(Color.rgb(34, 197, 94), Color.rgb(14, 165, 233), 999)); icon.setGravity(Gravity.CENTER); icon.setPadding(compact() ? 16 : 22, 8, compact() ? 16 : 22, 8); top.addView(icon);
         LinearLayout titles = new LinearLayout(this); titles.setOrientation(LinearLayout.VERTICAL); titles.setPadding(18, 0, 0, 0);
-        titles.addView(text(t("মেইনটেন্যান্স সার্ভিস জরিপ", "Maintenance Service Survey"), 20, true, Color.WHITE));
-        titles.addView(text(t("সেলাই বিভাগের মতামত • নামবিহীন", "Sewing Department Opinion • Anonymous"), 14, false, Color.rgb(224, 242, 254)));
+        titles.addView(text(t("মেইনটেন্যান্স সার্ভিস জরিপ", "Maintenance Service Survey"), compact() ? 17 : 20, true, Color.WHITE));
+        titles.addView(text(t("সেলাই বিভাগের মতামত • নামবিহীন", "Sewing Department Opinion • Anonymous"), compact() ? 12 : 14, false, Color.rgb(224, 242, 254)));
         top.addView(titles); widget.addView(top);
         LinearLayout stats = row();
         stats.addView(statBox(t("উত্তর", "Answered"), answered + "/10"));
@@ -233,14 +246,14 @@ public class MainActivity extends Activity {
         stats.addView(statBox(t("সময়", "Time"), t("২ মিনিট", "2 min")));
         widget.addView(stats);
         ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); bar.setMax(10); bar.setProgress(answered); widget.addView(bar);
-        widget.addView(text(t("আপনার মতামত মেইনটেন্যান্স সার্ভিস উন্নত করতে সাহায্য করবে।", "Your opinion will help improve maintenance service."), 13, false, Color.rgb(224, 242, 254)));
+        if (!tiny()) widget.addView(text(t("আপনার মতামত মেইনটেন্যান্স সার্ভিস উন্নত করতে সাহায্য করবে।", "Your opinion will help improve maintenance service."), 12, false, Color.rgb(224, 242, 254)));
         root.addView(widget);
     }
 
     private LinearLayout statBox(String label, String value) {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(16, 12, 16, 12); box.setBackground(gradient(Color.argb(70, 255, 255, 255), Color.argb(35, 255, 255, 255), 18));
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(10, compact() ? 7 : 12, 10, compact() ? 7 : 12); box.setBackground(gradient(Color.argb(70, 255, 255, 255), Color.argb(35, 255, 255, 255), 18));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); p.setMargins(5, 8, 5, 8); box.setLayoutParams(p);
-        TextView v = text(value, 20, true, Color.WHITE); v.setGravity(Gravity.CENTER); box.addView(v);
+        TextView v = text(value, compact() ? 17 : 20, true, Color.WHITE); v.setGravity(Gravity.CENTER); box.addView(v);
         TextView l = text(label, 12, false, Color.rgb(224, 242, 254)); l.setGravity(Gravity.CENTER); box.addView(l);
         return box;
     }
@@ -287,21 +300,23 @@ public class MainActivity extends Activity {
         periodRow.addView(p1); periodRow.addView(p2); info.addView(periodRow); root.addView(info);
         root.addView(spacer());
         Button next = primaryButton(t("সেভ করে শুরু করুন", "Save and Start")); next.setOnClickListener(v -> { yearText = year.getText().toString(); unitText = unit.getText().toString(); step = 1; showStep(); }); root.addView(next);
-        Button results = secondaryButton(t("ফলাফল দেখুন", "View Results")); results.setOnClickListener(v -> showResults()); root.addView(results);
-        Button admin = secondaryButton(t("অ্যাডমিন প্যানেল", "Admin Panel")); admin.setOnClickListener(v -> showAdminLogin()); root.addView(admin);
+        LinearLayout infoActions = row();
+        Button results = secondaryButton(t("ফলাফল দেখুন", "View Results")); results.setOnClickListener(v -> showResults()); results.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        Button admin = secondaryButton(t("অ্যাডমিন প্যানেল", "Admin Panel")); admin.setOnClickListener(v -> showAdminLogin()); admin.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        infoActions.addView(results); infoActions.addView(admin); root.addView(infoActions);
     }
 
     private void showQuestionStep(LinearLayout root, int idx) {
         LinearLayout q = darkCard();
         TextView badge = text(t("প্রশ্ন ", "Question ") + (idx + 1) + "/10", 14, true, Color.WHITE); badge.setBackground(gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999)); badge.setGravity(Gravity.CENTER); badge.setPadding(18, 10, 18, 10); q.addView(badge);
-        q.setMinimumHeight(360);
+        q.setMinimumHeight(0);
         LinearLayout qTop = row(); qTop.setGravity(Gravity.CENTER_VERTICAL);
-        TextView qText = text(questions()[idx], 24, true, Color.WHITE); qText.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); qTop.addView(qText);
+        TextView qText = text(questions()[idx], tiny() ? 18 : (compact() ? 21 : 24), true, Color.WHITE); qText.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); qTop.addView(qText);
         Button play = chip("▶", false); play.setTextSize(22); play.setContentDescription(t("প্রশ্ন শুনুন", "Listen to question")); play.setOnClickListener(v -> speakQuestion(idx)); qTop.addView(play);
         Button pause = chip("⏸", false); pause.setTextSize(22); pause.setContentDescription(t("ভয়েস থামান", "Pause voice")); pause.setOnClickListener(v -> { stopVoice(); Toast.makeText(this, t("ভয়েস থামানো হয়েছে", "Voice paused"), Toast.LENGTH_SHORT).show(); }); qTop.addView(pause);
         q.addView(qTop);
         q.addView(text(t("▶ চাপলে শুনুন • ⏸ চাপলে থামান", "Tap ▶ to listen • Tap ⏸ to pause"), 13, true, Color.rgb(253, 224, 171)));
-        q.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট • ৪ = সন্তুষ্ট • ৩ = মোটামুটি • ২ = অসন্তুষ্ট • ১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied • 4 = Satisfied • 3 = Moderate • 2 = Dissatisfied • 1 = Highly dissatisfied"), 13, false, Color.rgb(203, 213, 225)));
+        if (!compact()) q.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট • ৪ = সন্তুষ্ট • ৩ = মোটামুটি • ২ = অসন্তুষ্ট • ১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied • 4 = Satisfied • 3 = Moderate • 2 = Dissatisfied • 1 = Highly dissatisfied"), 13, false, Color.rgb(203, 213, 225)));
         String[] labels = {"5", "4", "3", "2", "1", "N/A"};
         String[] meaningsBn = {"অত্যন্ত সন্তুষ্ট", "সন্তুষ্ট", "মোটামুটি", "অসন্তুষ্ট", "অত্যন্ত অসন্তুষ্ট", "প্রযোজ্য নয়"};
         String[] meaningsEn = {"Highly satisfied", "Satisfied", "Moderate", "Dissatisfied", "Highly dissatisfied", "Not applicable"};
@@ -313,7 +328,7 @@ public class MainActivity extends Activity {
             q.addView(b);
         }
         root.addView(q);
-        LinearLayout guide = darkCard(); guide.addView(text(t("মূল্যায়ন নির্দেশনা", "Rating Guide"), 17, true, Color.WHITE)); guide.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট\n৪ = সন্তুষ্ট\n৩ = মোটামুটি\n২ = অসন্তুষ্ট\n১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied\n4 = Satisfied\n3 = Moderate\n2 = Dissatisfied\n1 = Highly dissatisfied"), 15, false, Color.rgb(203, 213, 225))); root.addView(guide);
+        if (!compact()) { LinearLayout guide = darkCard(); guide.addView(text(t("মূল্যায়ন নির্দেশনা", "Rating Guide"), 17, true, Color.WHITE)); guide.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট\n৪ = সন্তুষ্ট\n৩ = মোটামুটি\n২ = অসন্তুষ্ট\n১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied\n4 = Satisfied\n3 = Moderate\n2 = Dissatisfied\n1 = Highly dissatisfied"), 15, false, Color.rgb(203, 213, 225))); root.addView(guide); }
         root.addView(spacer());
         Button next = primaryButton(idx == 9 ? t("সেভ করে পরের ধাপ", "Save and Next Step") : t("সেভ করে পরের প্রশ্ন", "Save and Next Question"));
         next.setOnClickListener(v -> { if (ratings[idx] == -1) { Toast.makeText(this, t("আগে একটি মূল্যায়ন নির্বাচন করুন", "Please select a rating first"), Toast.LENGTH_SHORT).show(); return; } prefs.edit().putInt("rating_" + idx, ratings[idx]).apply(); step++; showStep(); });
@@ -325,8 +340,12 @@ public class MainActivity extends Activity {
         LinearLayout prob = darkCard();
         prob.addView(text(t("বেশি দেখা যায় এমন সমস্যা", "Common Problems"), 21, true, Color.WHITE));
         prob.addView(text(t("যেগুলো প্রযোজ্য, সেগুলোতে টিক দিন।", "Select all that apply."), 14, false, Color.rgb(203, 213, 225)));
-        for (int i = 0; i < problems().length; i++) {
-            final int idx = i; CheckBox c = new CheckBox(this); c.setText(problems()[i]); c.setTextSize(16); c.setTextColor(Color.rgb(241, 245, 249)); c.setChecked(problemSelected[i]); c.setOnCheckedChangeListener((buttonView, isChecked) -> problemSelected[idx] = isChecked); prob.addView(c);
+        for (int i = 0; i < problems().length; i += 2) {
+            LinearLayout prow = row(); prow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            for (int j = i; j < Math.min(i + 2, problems().length); j++) {
+                final int idx = j; CheckBox c = new CheckBox(this); c.setText(problems()[j]); c.setTextSize(compact() ? 13 : 15); c.setTextColor(Color.rgb(241, 245, 249)); c.setChecked(problemSelected[j]); c.setOnCheckedChangeListener((buttonView, isChecked) -> problemSelected[idx] = isChecked); c.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); prow.addView(c);
+            }
+            prob.addView(prow);
         }
         root.addView(prob);
         root.addView(spacer());
@@ -517,19 +536,19 @@ public class MainActivity extends Activity {
     private String clean(String s) { return s == null ? "" : s.replace(",", " ").replace("\n", " ").trim(); }
 
     private View spacer() { View v = new View(this); v.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1)); return v; }
-    private LinearLayout card(int c1, int c2, int c3) { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(26, 24, 26, 24); l.setBackground(gradient(c1, c2, c3, 28)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, 18); l.setLayoutParams(p); return l; }
-    private LinearLayout darkCard() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(24, 22, 24, 22); GradientDrawable g = gradient(Color.argb(235, 15, 23, 42), Color.argb(235, 30, 27, 75), 28); g.setStroke(2, Color.rgb(124, 58, 237)); l.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, 16); l.setLayoutParams(p); return l; }
+    private LinearLayout card(int c1, int c2, int c3) { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(compact() ? 18 : 26, compact() ? 16 : 24, compact() ? 18 : 26, compact() ? 16 : 24); l.setBackground(gradient(c1, c2, c3, 28)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, compact() ? 10 : 18); l.setLayoutParams(p); return l; }
+    private LinearLayout darkCard() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(compact() ? 18 : 24, compact() ? 15 : 22, compact() ? 18 : 24, compact() ? 15 : 22); GradientDrawable g = gradient(Color.argb(235, 15, 23, 42), Color.argb(235, 30, 27, 75), 28); g.setStroke(2, Color.rgb(124, 58, 237)); l.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, compact() ? 10 : 16); l.setLayoutParams(p); return l; }
     private LinearLayout row() { LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setGravity(Gravity.CENTER); return r; }
     private GradientDrawable gradient(int c1, int c2, int radius) { return gradient(c1, c2, c2, radius); }
     private GradientDrawable gradient(int c1, int c2, int c3, int radius) { GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2, c3}); g.setCornerRadius(radius); return g; }
-    private Button chip(String label, boolean selected) { Button b = new Button(this); b.setText(label); b.setTextSize(15); b.setPadding(16, 10, 16, 10); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins(4, 6, 4, 6); b.setLayoutParams(p); styleChip(b, selected); return b; }
+    private Button chip(String label, boolean selected) { Button b = new Button(this); b.setText(label); b.setTextSize(compact() ? 14 : 15); b.setPadding(14, compact() ? 7 : 10, 14, compact() ? 7 : 10); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins(4, 6, 4, 6); b.setLayoutParams(p); styleChip(b, selected); return b; }
     private void styleChip(Button b, boolean selected) { b.setTextColor(selected ? Color.WHITE : Color.rgb(221, 214, 254)); b.setBackground(selected ? gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.rgb(30, 41, 59), Color.rgb(51, 65, 85), 999)); }
-    private Button optionButton(String s, boolean selected) { Button b = new Button(this); b.setText(s); b.setTextSize(17); b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); b.setPadding(24, 18, 24, 18); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); b.setLayoutParams(p); styleOption(b, selected); return b; }
+    private Button optionButton(String s, boolean selected) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 15 : 17); b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); b.setPadding(20, compact() ? 11 : 18, 20, compact() ? 11 : 18); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, compact() ? 3 : 6, 0, compact() ? 3 : 6); b.setLayoutParams(p); styleOption(b, selected); return b; }
     private void styleOption(Button b, boolean selected) { b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); b.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 22) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 22); g.setStroke(2, selected ? Color.rgb(125, 211, 252) : Color.rgb(71, 85, 105)); b.setBackground(g); }
-    private Button primaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(18); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextColor(Color.WHITE); b.setBackground(gradient(Color.rgb(124, 58, 237), Color.rgb(236, 72, 153), Color.rgb(249, 115, 22), 999)); b.setPadding(16, 20, 16, 20); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 8, 0, 10); b.setLayoutParams(p); return b; }
-    private Button secondaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(16); b.setTextColor(Color.rgb(221, 214, 254)); b.setBackground(gradient(Color.rgb(30, 41, 59), Color.rgb(15, 23, 42), 999)); b.setPadding(16, 16, 16, 16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 4, 0, 10); b.setLayoutParams(p); return b; }
-    private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); t.setPadding(0, 8, 0, 6); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
-    private EditText input(String hint) { EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(Color.rgb(148, 163, 184)); e.setTextColor(Color.WHITE); e.setTextSize(16); e.setPadding(20, 18, 20, 18); e.setBackground(gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 18)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); e.setLayoutParams(p); return e; }
+    private Button primaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 16 : 18); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextColor(Color.WHITE); b.setBackground(gradient(Color.rgb(124, 58, 237), Color.rgb(236, 72, 153), Color.rgb(249, 115, 22), 999)); b.setPadding(16, compact() ? 14 : 20, 16, compact() ? 14 : 20); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, compact() ? 5 : 8, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
+    private Button secondaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 14 : 16); b.setTextColor(Color.rgb(221, 214, 254)); b.setBackground(gradient(Color.rgb(30, 41, 59), Color.rgb(15, 23, 42), 999)); b.setPadding(14, compact() ? 11 : 16, 14, compact() ? 11 : 16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 3, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
+    private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); t.setPadding(0, compact() ? 5 : 8, 0, compact() ? 4 : 6); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
+    private EditText input(String hint) { EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(Color.rgb(148, 163, 184)); e.setTextColor(Color.WHITE); e.setTextSize(compact() ? 15 : 16); e.setPadding(18, compact() ? 12 : 18, 18, compact() ? 12 : 18); e.setBackground(gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 18)); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); e.setLayoutParams(p); return e; }
 
     public static class AnimatedBackgroundView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
