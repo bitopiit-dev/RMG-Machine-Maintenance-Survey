@@ -7,6 +7,7 @@ import android.util.Base64;
 import android.media.MediaRecorder;
 import android.media.MediaPlayer;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
@@ -479,15 +480,36 @@ public class MainActivity extends Activity {
 
     private void showProblemStep(LinearLayout root) {
         LinearLayout prob = darkCard();
-        prob.addView(text(t("বেশি দেখা যায় এমন সমস্যা", "Common Problems"), 21, true, Color.WHITE));
-        prob.addView(text(t("যেগুলো প্রযোজ্য, সেগুলোতে টিক দিন।", "Select all that apply."), 14, false, Color.rgb(203, 213, 225)));
-        for (int i = 0; i < problems().length; i += 2) {
-            LinearLayout prow = row(); prow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            for (int j = i; j < Math.min(i + 2, problems().length); j++) {
-                final int idx = j; CheckBox c = new CheckBox(this); c.setText(problems()[j]); c.setTextSize(compact() ? 13 : 15); c.setTextColor(Color.rgb(241, 245, 249)); c.setChecked(problemSelected[j]); c.setOnCheckedChangeListener((buttonView, isChecked) -> problemSelected[idx] = isChecked); c.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); prow.addView(c);
-            }
-            prob.addView(prow);
+        LinearLayout head = row(); head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView headIcon = text("⚠", 20, true, Color.WHITE); headIcon.setGravity(Gravity.CENTER); headIcon.setBackground(gradient(Color.rgb(249, 115, 22), Color.rgb(236, 72, 153), 999)); headIcon.setPadding(20, 10, 20, 10); head.addView(headIcon);
+        LinearLayout headText = new LinearLayout(this); headText.setOrientation(LinearLayout.VERTICAL); headText.setPadding(16, 0, 0, 0);
+        headText.addView(text(t("বেশি দেখা যায় এমন সমস্যা", "Common Problems"), 21, true, Color.WHITE));
+        headText.addView(text(t("যেগুলো প্রযোজ্য, সেগুলোতে টিক দিন।", "Select all that apply."), 13, false, Color.rgb(203, 213, 225)));
+        head.addView(headText);
+        prob.addView(head);
+        TextView selectedCount = text("", 13, true, Color.rgb(253, 224, 171));
+        prob.addView(selectedCount);
+        Runnable updateCount = () -> {
+            int count = 0; for (boolean selected : problemSelected) if (selected) count++;
+            selectedCount.setText(t("নির্বাচিত সমস্যা: ", "Selected problems: ") + count);
+        };
+        for (int j = 0; j < problems().length; j++) {
+            final int idx = j;
+            CheckBox c = new CheckBox(this);
+            c.setText(problems()[j]);
+            c.setTextSize(compact() ? 15 : 17);
+            c.setTextColor(Color.rgb(241, 245, 249));
+            c.setTypeface(Typeface.DEFAULT_BOLD);
+            c.setLineSpacing(0, 1.12f);
+            c.setPadding(18, 14, 18, 14);
+            c.setBackground(gradient(Color.argb(48, 255, 255, 255), Color.argb(24, 255, 255, 255), 20));
+            c.setButtonTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{Color.rgb(34, 197, 94), Color.rgb(203, 213, 225)}));
+            c.setChecked(problemSelected[j]);
+            c.setOnCheckedChangeListener((buttonView, isChecked) -> { problemSelected[idx] = isChecked; updateCount.run(); });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2); cp.setMargins(0, 5, 0, 5); c.setLayoutParams(cp);
+            prob.addView(c);
         }
+        updateCount.run();
         root.addView(prob);
     }
 
