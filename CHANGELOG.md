@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.9.9
+
+- Changed header controls to compact BN/EN, DY/NE, and Share buttons side by side.
+
 ## v1.9.8
 
 - Removed Night mode; only Day and Neon modes remain.

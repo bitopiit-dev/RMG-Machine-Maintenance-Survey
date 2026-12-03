@@ -467,44 +467,38 @@ public class MainActivity extends Activity {
         return b;
     }
 
-    private void addHeader(LinearLayout root, String subtitle) {
-        LinearLayout hero = card(Color.rgb(15, 23, 42), Color.rgb(76, 29, 149), Color.rgb(190, 24, 93));
-        LinearLayout topBar = row(); topBar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView langLabel = text(t("ভাষা", "Language"), 12, true, Color.rgb(221, 214, 254));
-        langLabel.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        topBar.addView(langLabel);
+    private LinearLayout segmentedControl() {
         LinearLayout segmented = row(); segmented.setGravity(Gravity.CENTER);
         segmented.setBackground(neonMode ? gradient(Color.argb(42, 34, 211, 238), Color.argb(30, 168, 85, 247), 999) : (dayMode ? gradient(Color.argb(190, 255, 255, 255), Color.argb(130, 255, 255, 255), 999) : gradient(Color.argb(52, 255, 255, 255), Color.argb(26, 255, 255, 255), 999)));
         segmented.setPadding(dp(4), dp(4), dp(4), dp(4));
-        segmented.setLayoutParams(new LinearLayout.LayoutParams(dp(196), dp(42)));
-        Button bn = languageButton("বাংলা", bangla);
-        Button en = languageButton("English", !bangla);
+        return segmented;
+    }
+
+    private void addHeader(LinearLayout root, String subtitle) {
+        LinearLayout hero = card(Color.rgb(15, 23, 42), Color.rgb(76, 29, 149), Color.rgb(190, 24, 93));
+        LinearLayout controlBar = row(); controlBar.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout langSegmented = segmentedControl();
+        Button bn = languageButton("BN", bangla);
+        Button en = languageButton("EN", !bangla);
         bn.setOnClickListener(v -> { bangla = true; prefs.edit().putBoolean("bangla", true).apply(); showStep(); });
         en.setOnClickListener(v -> { bangla = false; prefs.edit().putBoolean("bangla", false).apply(); showStep(); });
-        segmented.addView(bn); segmented.addView(en); topBar.addView(segmented);
-        hero.addView(topBar);
-        LinearLayout themeBar = row(); themeBar.setGravity(Gravity.CENTER_VERTICAL);
-        TextView modeLabel = text(t("মোড", "Mode"), 12, true, Color.rgb(221, 214, 254));
-        modeLabel.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        themeBar.addView(modeLabel);
-        LinearLayout themeSegmented = row(); themeSegmented.setGravity(Gravity.CENTER);
-        themeSegmented.setBackground(neonMode ? gradient(Color.argb(42, 34, 211, 238), Color.argb(30, 168, 85, 247), 999) : (dayMode ? gradient(Color.argb(190, 255, 255, 255), Color.argb(130, 255, 255, 255), 999) : gradient(Color.argb(52, 255, 255, 255), Color.argb(26, 255, 255, 255), 999)));
-        themeSegmented.setPadding(dp(4), dp(4), dp(4), dp(4));
-        themeSegmented.setLayoutParams(new LinearLayout.LayoutParams(dp(150), dp(40)));
-        Button dayBtn = languageButton(t("☀ দিন", "☀ Day"), themeMode.equals("day"));
-        Button neonBtn = languageButton(t("✦ নিয়ন", "✦ Neon"), themeMode.equals("neon"));
-        dayBtn.setOnClickListener(v -> { saveThemeMode("day"); refreshHeaderScreen(); });
-        neonBtn.setOnClickListener(v -> { saveThemeMode("neon"); refreshHeaderScreen(); });
-        themeSegmented.addView(dayBtn); themeSegmented.addView(neonBtn); themeBar.addView(themeSegmented);
+        langSegmented.addView(bn); langSegmented.addView(en);
+        LinearLayout.LayoutParams langParams = new LinearLayout.LayoutParams(0, dp(40), 1); langParams.setMargins(0, 0, dp(6), 0); controlBar.addView(langSegmented, langParams);
+        LinearLayout modeSegmented = segmentedControl();
+        Button dy = languageButton("DY", themeMode.equals("day"));
+        Button ne = languageButton("NE", themeMode.equals("neon"));
+        dy.setOnClickListener(v -> { saveThemeMode("day"); refreshHeaderScreen(); });
+        ne.setOnClickListener(v -> { saveThemeMode("neon"); refreshHeaderScreen(); });
+        modeSegmented.addView(dy); modeSegmented.addView(ne);
+        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(0, dp(40), 1); modeParams.setMargins(0, 0, dp(6), 0); controlBar.addView(modeSegmented, modeParams);
         LinearLayout shareBtn = row(); shareBtn.setGravity(Gravity.CENTER); shareBtn.setContentDescription(t("অ্যাপ শেয়ার করুন", "Share app"));
         shareBtn.setBackground(neonMode ? gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), 999) : gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999));
-        shareBtn.setPadding(dp(10), dp(8), dp(12), dp(8));
-        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(dp(92), dp(40)); shareParams.setMargins(dp(8), 0, 0, 0); shareBtn.setLayoutParams(shareParams);
-        ShareIconView shareIcon = new ShareIconView(this); shareIcon.setLayoutParams(new LinearLayout.LayoutParams(dp(20), dp(20))); shareBtn.addView(shareIcon);
-        TextView shareText = text(t("শেয়ার", "Share"), 12, true, Color.WHITE); shareText.setPadding(dp(5), 0, 0, 0); shareBtn.addView(shareText);
+        shareBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
+        ShareIconView shareIcon = new ShareIconView(this); shareIcon.setLayoutParams(new LinearLayout.LayoutParams(dp(18), dp(18))); shareBtn.addView(shareIcon);
+        TextView shareText = text(t("শেয়ার", "Share"), 12, true, Color.WHITE); shareText.setPadding(dp(4), 0, 0, 0); shareBtn.addView(shareText);
         shareBtn.setOnClickListener(v -> showShareDialog());
-        themeBar.addView(shareBtn);
-        hero.addView(themeBar);
+        controlBar.addView(shareBtn, new LinearLayout.LayoutParams(0, dp(40), 1));
+        hero.addView(controlBar);
         LinearLayout titleRow = row(); titleRow.setGravity(Gravity.CENTER_VERTICAL);
         KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) (((step >= 1 && step <= 10) ? 44 : (compact() ? 54 : 66)) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
         LinearLayout titleCol = new LinearLayout(this); titleCol.setOrientation(LinearLayout.VERTICAL); titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
