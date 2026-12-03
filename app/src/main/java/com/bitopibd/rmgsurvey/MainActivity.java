@@ -320,7 +320,6 @@ public class MainActivity extends Activity {
         Button pause = chip("⏸", false); pause.setTextSize(18); pause.setMinWidth(0); pause.setMinimumWidth(0); pause.setPadding(0, 0, 0, 0); pause.setLayoutParams(new LinearLayout.LayoutParams((int)(48 * getResources().getDisplayMetrics().density), (int)(40 * getResources().getDisplayMetrics().density))); pause.setContentDescription(t("ভয়েস থামান", "Pause voice")); pause.setOnClickListener(v -> { stopVoice(); Toast.makeText(this, t("ভয়েস থামানো হয়েছে", "Voice paused"), Toast.LENGTH_SHORT).show(); }); qTop.addView(pause);
         q.addView(qTop);
         q.addView(text(t("▶ চাপলে শুনুন • ⏸ চাপলে থামান", "Tap ▶ to listen • Tap ⏸ to pause"), 13, true, Color.rgb(253, 224, 171)));
-        if (!compact()) q.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট • ৪ = সন্তুষ্ট • ৩ = মোটামুটি • ২ = অসন্তুষ্ট • ১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied • 4 = Satisfied • 3 = Moderate • 2 = Dissatisfied • 1 = Highly dissatisfied"), 13, false, Color.rgb(203, 213, 225)));
         String[] labels = {"5", "4", "3", "2", "1", "N/A"};
         String[] meaningsBn = {"অত্যন্ত সন্তুষ্ট", "সন্তুষ্ট", "মোটামুটি", "অসন্তুষ্ট", "অত্যন্ত অসন্তুষ্ট", "প্রযোজ্য নয়"};
         String[] meaningsEn = {"Highly satisfied", "Satisfied", "Moderate", "Dissatisfied", "Highly dissatisfied", "Not applicable"};
@@ -338,7 +337,6 @@ public class MainActivity extends Activity {
             q.addView(orow);
         }
         root.addView(q);
-        if (!compact()) { LinearLayout guide = darkCard(); guide.addView(text(t("মূল্যায়ন নির্দেশনা", "Rating Guide"), 17, true, Color.WHITE)); guide.addView(text(t("৫ = অত্যন্ত সন্তুষ্ট\n৪ = সন্তুষ্ট\n৩ = মোটামুটি\n২ = অসন্তুষ্ট\n১ = অত্যন্ত অসন্তুষ্ট", "5 = Highly satisfied\n4 = Satisfied\n3 = Moderate\n2 = Dissatisfied\n1 = Highly dissatisfied"), 15, false, Color.rgb(203, 213, 225))); root.addView(guide); }
         root.addView(spacer());
         Button next = primaryButton(idx == 9 ? t("সেভ করে পরের ধাপ", "Save and Next Step") : t("সেভ করে পরের প্রশ্ন", "Save and Next Question"));
         next.setOnClickListener(v -> { if (ratings[idx] == -1) { Toast.makeText(this, t("আগে একটি মূল্যায়ন নির্বাচন করুন", "Please select a rating first"), Toast.LENGTH_SHORT).show(); return; } prefs.edit().putInt("rating_" + idx, ratings[idx]).apply(); step++; showStep(); });
