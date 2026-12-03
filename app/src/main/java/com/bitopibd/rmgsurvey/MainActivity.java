@@ -38,6 +38,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
+    private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private final String[] questionsBn = {
@@ -451,7 +452,7 @@ public class MainActivity extends Activity {
         String pending = prefs.getString("pending_rows", "");
         int pendingCount = pending.isEmpty() ? 0 : pending.trim().split("\n").length;
         central.addView(text(t("Pending sync: ", "Pending sync: ") + pendingCount, 15, true, Color.rgb(253, 224, 171)));
-        EditText supaUrl = input("Firebase Realtime Database URL"); supaUrl.setText(prefs.getString("supabase_url", "")); central.addView(supaUrl);
+        EditText supaUrl = input("Firebase Realtime Database URL"); supaUrl.setText(prefs.getString("supabase_url", DEFAULT_RTDB_URL)); central.addView(supaUrl);
         EditText supaKey = input("Firebase key (optional)"); supaKey.setText(prefs.getString("supabase_key", "")); central.addView(supaKey);
         EditText supaTable = input("Table name"); supaTable.setText(prefs.getString("supabase_table", "survey_responses")); central.addView(supaTable);
         Button saveCentral = primaryButton(t("Central সেটিংস সেভ করুন", "Save Central Settings"));
@@ -478,7 +479,7 @@ public class MainActivity extends Activity {
     }
 
     private void syncPendingCentral(boolean showToast) {
-        String url = prefs.getString("supabase_url", "").trim();
+        String url = prefs.getString("supabase_url", DEFAULT_RTDB_URL).trim(); if (url.isEmpty()) url = DEFAULT_RTDB_URL; if (url.endsWith("/survey_responses")) url = url.substring(0, url.length() - "/survey_responses".length()); final String centralUrl = url;
         String key = prefs.getString("supabase_key", "").trim();
         String table = prefs.getString("supabase_table", "survey_responses").trim();
         String pending = prefs.getString("pending_rows", "");
@@ -488,7 +489,7 @@ public class MainActivity extends Activity {
             StringBuilder remaining = new StringBuilder();
             int ok = 0;
             for (String line : lines) {
-                if (postCentralRow(url, key, table, line)) ok++; else remaining.append(line).append("\n");
+                if (postCentralRow(centralUrl, key, table, line)) ok++; else remaining.append(line).append("\n");
             }
             prefs.edit().putString("pending_rows", remaining.toString()).apply();
             final int okCount = ok; final int totalCount = lines.length;
