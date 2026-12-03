@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.6
+
+- Added colourful vibrant day mode with a Day/Night toggle.
+- Added bright animated day background, light vibrant cards, and readable day text/input styling.
+
 ## v1.9.5
 
 - Removed the Koda text from the survey header.
