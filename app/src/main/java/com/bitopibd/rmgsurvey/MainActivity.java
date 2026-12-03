@@ -85,6 +85,11 @@ public class MainActivity extends Activity {
     private String bestText = "";
     private String improveText = "";
     private String suggestionText = "";
+    private EditText yearInput;
+    private EditText unitInput;
+    private EditText bestInput;
+    private EditText improveInput;
+    private EditText suggestionInput;
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private TextView clockTime;
@@ -220,19 +225,34 @@ public class MainActivity extends Activity {
 
     private void showStep() {
         stopVoice();
-        LinearLayout root = screenRoot(true);
-        addHeader(root, t("প্রতি ধাপে একটি প্রশ্ন • সেভ দিলে পরের প্রশ্ন", "One question per step • Save to continue"));
-        if (!(step >= 1 && step <= 10)) addSurveyWidget(root);
-        LinearLayout prog = darkCard();
-        int displayStep = Math.min(step + 1, 14);
-        prog.addView(text(t("ধাপ ", "Step ") + displayStep + "/14", compact() ? 14 : 16, true, Color.WHITE));
-        ProgressBar progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); progress.setMax(14); progress.setProgress(displayStep); prog.addView(progress);
-        root.addView(prog);
-        if (step == 0) showInfoStep(root);
-        else if (step >= 1 && step <= 10) showQuestionStep(root, step - 1);
-        else if (step == 11) showProblemStep(root);
-        else if (step == 12) showCommentStep(root);
-        else showOverallStep(root);
+        if (prefs.getBoolean("survey_locked", false)) { showLockedScreen(); return; }
+        LinearLayout root = screenRoot();
+        addHeader(root, t("সব প্রশ্ন এক পেজে • স্ক্রল করে উত্তর দিন • শেষে সেভ করলে লক হবে", "All questions on one page • Scroll to answer • Final save locks the survey"));
+        addSurveyWidget(root);
+        showInfoStep(root);
+        for (int i = 0; i < 10; i++) showQuestionStep(root, i);
+        showProblemStep(root);
+        showCommentStep(root);
+        showOverallStep(root);
+        Button submit = primaryButton(t("সেভ করুন ও লক করুন", "Save and Lock"));
+        submit.setOnClickListener(v -> submitStep());
+        root.addView(submit);
+        root.addView(text(t("সেভ করার পর উত্তর আর পরিবর্তন করা যাবে না।", "After saving, answers cannot be changed."), 13, true, Color.rgb(253, 224, 171)));
+    }
+
+    private void showLockedScreen() {
+        stopVoice();
+        LinearLayout root = screenRoot();
+        addHeader(root, t("জরিপ জমা হয়েছে • লক করা আছে", "Survey submitted • Locked"));
+        LinearLayout locked = card(Color.rgb(20, 83, 45), Color.rgb(8, 47, 73), Color.rgb(76, 29, 149));
+        locked.addView(text("🔒", 34, true, Color.WHITE));
+        locked.addView(text(t("আপনার উত্তর সেভ হয়ে লক হয়েছে", "Your answers are saved and locked"), 24, true, Color.WHITE));
+        locked.addView(text(t("ধন্যবাদ। এখন আর কোনো উত্তর পরিবর্তন করা যাবে না।", "Thank you. Answers can no longer be changed."), 15, false, Color.WHITE));
+        String lockedAt = prefs.getString("survey_locked_at", "");
+        if (!lockedAt.isEmpty()) locked.addView(text(t("সেভের সময়: ", "Saved at: ") + lockedAt, 14, true, Color.rgb(253, 224, 171)));
+        root.addView(locked);
+        Button results = primaryButton(t("ফলাফল দেখুন", "View Results")); results.setOnClickListener(v -> showResults()); root.addView(results);
+        Button admin = secondaryButton(t("অ্যাডমিন প্যানেল", "Admin Panel")); admin.setOnClickListener(v -> showAdminLogin()); root.addView(admin);
     }
 
     private void addSurveyWidget(LinearLayout root) {
@@ -296,15 +316,13 @@ public class MainActivity extends Activity {
         LinearLayout info = darkCard();
         info.addView(text(t("জরিপ তথ্য", "Survey Information"), 21, true, Color.WHITE));
         info.addView(text(t("নামবিহীন জরিপ। নাম, কর্মী আইডি, লাইন নম্বর, মোবাইল নম্বর বা স্বাক্ষর লিখবেন না।", "Anonymous survey. Do not write name, employee ID, line number, mobile number, or signature."), 14, false, Color.rgb(253, 224, 171)));
-        EditText year = input(t("জরিপের বছর (2026)", "Survey year (2026)")); year.setText(yearText); info.addView(year);
-        EditText unit = input(t("কারখানা/ইউনিট (ঐচ্ছিক)", "Factory/Unit (optional)")); unit.setText(unitText); info.addView(unit);
+        yearInput = input(t("জরিপের বছর (2026)", "Survey year (2026)")); yearInput.setText(yearText); info.addView(yearInput);
+        unitInput = input(t("কারখানা/ইউনিট (ঐচ্ছিক)", "Factory/Unit (optional)")); unitInput.setText(unitText); info.addView(unitInput);
         LinearLayout periodRow = row();
         Button p1 = chip(t("জানুয়ারি-জুন", "January-June"), periodKey.equals("JAN_JUN")); Button p2 = chip(t("জুলাই-ডিসেম্বর", "July-December"), periodKey.equals("JUL_DEC"));
         p1.setOnClickListener(v -> { periodKey = "JAN_JUN"; styleChip(p1, true); styleChip(p2, false); });
         p2.setOnClickListener(v -> { periodKey = "JUL_DEC"; styleChip(p1, false); styleChip(p2, true); });
         periodRow.addView(p1); periodRow.addView(p2); info.addView(periodRow); root.addView(info);
-        root.addView(spacer());
-        Button next = primaryButton(t("সেভ করে শুরু করুন", "Save and Start")); next.setOnClickListener(v -> { yearText = year.getText().toString(); unitText = unit.getText().toString(); step = 1; showStep(); }); root.addView(next);
         LinearLayout infoActions = row();
         Button results = secondaryButton(t("ফলাফল দেখুন", "View Results")); results.setOnClickListener(v -> showResults()); results.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         Button admin = secondaryButton(t("অ্যাডমিন প্যানেল", "Admin Panel")); admin.setOnClickListener(v -> showAdminLogin()); admin.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
@@ -332,17 +350,12 @@ public class MainActivity extends Activity {
                 Button b = optionButton(label + " • " + (bangla ? meaningsBn[j] : meaningsEn[j]), ratings[idx] == value); buttons.add(b);
                 b.setTextSize(compact() ? 13 : 15); b.setGravity(Gravity.CENTER); b.setPadding(8, compact() ? 10 : 14, 8, compact() ? 10 : 14);
                 LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1); bp.setMargins(3, 3, 3, 3); b.setLayoutParams(bp);
-                b.setOnClickListener(v -> { ratings[idx] = value; for (Button x : buttons) styleOption(x, x == b); });
+                b.setOnClickListener(v -> { ratings[idx] = value; prefs.edit().putInt("rating_" + idx, value).apply(); for (Button x : buttons) styleOption(x, x == b); });
                 orow.addView(b);
             }
             q.addView(orow);
         }
         root.addView(q);
-        root.addView(spacer());
-        Button next = primaryButton(idx == 9 ? t("সেভ করে পরের ধাপ", "Save and Next Step") : t("সেভ করে পরের প্রশ্ন", "Save and Next Question"));
-        next.setOnClickListener(v -> { if (ratings[idx] == -1) { Toast.makeText(this, t("আগে একটি মূল্যায়ন নির্বাচন করুন", "Please select a rating first"), Toast.LENGTH_SHORT).show(); return; } prefs.edit().putInt("rating_" + idx, ratings[idx]).apply(); step++; showStep(); });
-        root.addView(next);
-        Button back = secondaryButton(t("আগের ধাপ", "Previous Step")); back.setOnClickListener(v -> { step--; showStep(); }); root.addView(back);
     }
 
     private void showProblemStep(LinearLayout root) {
@@ -357,21 +370,15 @@ public class MainActivity extends Activity {
             prob.addView(prow);
         }
         root.addView(prob);
-        root.addView(spacer());
-        Button next = primaryButton(t("সেভ করে পরের ধাপ", "Save and Next Step")); next.setOnClickListener(v -> { step = 12; showStep(); }); root.addView(next);
-        Button back = secondaryButton(t("আগের প্রশ্ন", "Previous Question")); back.setOnClickListener(v -> { step = 10; showStep(); }); root.addView(back);
     }
 
     private void showCommentStep(LinearLayout root) {
         LinearLayout comments = darkCard();
         comments.addView(text(t("আপনার মতামত", "Your Opinion"), 21, true, Color.WHITE));
-        EditText best = input(t("সবচেয়ে ভালো বিষয়", "Best area")); best.setText(bestText); comments.addView(best);
-        EditText improve = input(t("সবচেয়ে বেশি উন্নতি প্রয়োজন", "Area needing most improvement")); improve.setText(improveText); comments.addView(improve);
-        EditText suggestion = input(t("উন্নয়নমূলক পরামর্শ", "Improvement suggestion")); suggestion.setText(suggestionText); comments.addView(suggestion);
+        bestInput = input(t("সবচেয়ে ভালো বিষয়", "Best area")); bestInput.setText(bestText); comments.addView(bestInput);
+        improveInput = input(t("সবচেয়ে বেশি উন্নতি প্রয়োজন", "Area needing most improvement")); improveInput.setText(improveText); comments.addView(improveInput);
+        suggestionInput = input(t("উন্নয়নমূলক পরামর্শ", "Improvement suggestion")); suggestionInput.setText(suggestionText); comments.addView(suggestionInput);
         root.addView(comments);
-        root.addView(spacer());
-        Button next = primaryButton(t("সেভ করে শেষ ধাপ", "Save and Final Step")); next.setOnClickListener(v -> { saveComments(best, improve, suggestion); step = 13; showStep(); }); root.addView(next);
-        Button back = secondaryButton(t("আগের ধাপ", "Previous Step")); back.setOnClickListener(v -> { saveComments(best, improve, suggestion); step = 11; showStep(); }); root.addView(back);
     }
 
     private void saveComments(EditText best, EditText improve, EditText suggestion) { bestText = best.getText().toString(); improveText = improve.getText().toString(); suggestionText = suggestion.getText().toString(); }
@@ -383,22 +390,25 @@ public class MainActivity extends Activity {
         LinearLayout orow = row(); List<Button> obuttons = new ArrayList<>();
         for (int n = 5; n >= 1; n--) { final int val = n; Button b = chip(String.valueOf(n), overall == val); obuttons.add(b); b.setOnClickListener(v -> { overall = val; for (Button x : obuttons) styleChip(x, x == b); }); orow.addView(b); }
         over.addView(orow); root.addView(over);
-        root.addView(spacer());
-        Button submit = primaryButton(t("জরিপ জমা দিন", "Submit Survey")); submit.setOnClickListener(v -> submitStep()); root.addView(submit);
-        Button back = secondaryButton(t("আগের ধাপ", "Previous Step")); back.setOnClickListener(v -> { step = 12; showStep(); }); root.addView(back);
     }
 
     private void submitStep() {
+        if (prefs.getBoolean("survey_locked", false)) { showLockedScreen(); return; }
+        if (yearInput != null) yearText = yearInput.getText().toString();
+        if (unitInput != null) unitText = unitInput.getText().toString();
+        if (bestInput != null) bestText = bestInput.getText().toString();
+        if (improveInput != null) improveText = improveInput.getText().toString();
+        if (suggestionInput != null) suggestionText = suggestionInput.getText().toString();
         int total = 0, max = 0; StringBuilder scores = new StringBuilder();
         for (int r : ratings) { if (r == -1) { Toast.makeText(this, t("সব প্রশ্নে মূল্যায়ন দিন", "Please rate all questions"), Toast.LENGTH_SHORT).show(); return; } scores.append(r == 0 ? "N/A" : r).append(";"); if (r > 0) { total += r; max += 5; } }
         if (overall == 0) { Toast.makeText(this, t("সামগ্রিক সন্তুষ্টি নির্বাচন করুন", "Please select overall satisfaction"), Toast.LENGTH_SHORT).show(); return; }
         StringBuilder probs = new StringBuilder(); for (int i = 0; i < problemSelected.length; i++) if (problemSelected[i]) probs.append(problemsBn[i]).append(" | ");
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
         String row = time + "," + clean(yearText) + "," + clean(periodLabel()) + "," + clean(unitText) + "," + scores + "," + total + "," + max + "," + overall + "," + clean(probs.toString()) + "," + clean(bestText) + "," + clean(improveText) + "," + clean(suggestionText);
-        prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putString("pending_rows", row + "\n" + prefs.getString("pending_rows", "")).apply();
+        prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putString("pending_rows", row + "\n" + prefs.getString("pending_rows", "")).putBoolean("survey_locked", true).putString("survey_locked_at", time).apply();
         syncPendingCentral(false);
         Toast.makeText(this, t("ধন্যবাদ! আপনার মতামত জমা হয়েছে।", "Thank you! Your opinion has been submitted."), Toast.LENGTH_LONG).show();
-        showResults();
+        showLockedScreen();
     }
 
     private void showAdminLogin() {
