@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.9.10
+
+- Changed BN/EN and DY/NE header controls to single tap-to-switch toggle buttons.
+
 ## v1.9.9
 
 - Changed header controls to compact BN/EN, DY/NE, and Share buttons side by side.
