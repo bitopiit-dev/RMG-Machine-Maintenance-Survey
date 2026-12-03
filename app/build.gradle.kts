@@ -15,16 +15,11 @@ val releaseSigningProps: Properties? = if (signingPropsFile.exists()) {
 android {
     namespace = "com.bitopibd.rmgsurvey"
     compileSdk = 35
-    defaultConfig { applicationId = "com.bitopibd.rmgsurvey"; minSdk = 24; targetSdk = 35; versionCode = 24; versionName = "1.7.7" }
+    defaultConfig { applicationId = "com.bitopibd.rmgsurvey.bgl"; minSdk = 24; targetSdk = 35; versionCode = 25; versionName = "1.7.8" }
     signingConfigs {
         releaseSigningProps?.let { props ->
             create("release") {
-                val keystorePath = props.getProperty("keystore")
-                storeFile = if (java.io.File(keystorePath).isAbsolute) {
-                    java.io.File(keystorePath)
-                } else {
-                    java.io.File(signingPropsFile.parentFile, keystorePath)
-                }
+                storeFile = rootProject.file(props.getProperty("keystore"))
                 storePassword = props.getProperty("storePassword")
                 keyAlias = props.getProperty("alias")
                 keyPassword = props.getProperty("keyPassword")
