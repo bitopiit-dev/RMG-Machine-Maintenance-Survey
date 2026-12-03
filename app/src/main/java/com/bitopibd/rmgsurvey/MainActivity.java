@@ -288,6 +288,8 @@ public class MainActivity extends Activity {
     }
 
     private int heightDp() { return (int) (getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density); }
+    private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density); }
+    private int statusBarHeight() { int id = getResources().getIdentifier("status_bar_height", "dimen", "android"); return id > 0 ? getResources().getDimensionPixelSize(id) : dp(24); }
     private boolean compact() { return heightDp() < 780; }
     private boolean tiny() { return heightDp() < 660; }
 
@@ -297,7 +299,7 @@ public class MainActivity extends Activity {
         FrameLayout frame = new FrameLayout(this);
         frame.addView(new AnimatedBackgroundView(this), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(compact() ? 18 : 28, compact() ? 16 : 28, compact() ? 18 : 28, fixed ? 58 : 36);
+        root.setPadding(dp(16), statusBarHeight() + dp(12), dp(16), fixed ? dp(58) : dp(28));
         root.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
         if (fixed) {
             frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -317,13 +319,35 @@ public class MainActivity extends Activity {
         return root;
     }
 
+    private Button languageButton(String label, boolean selected) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextSize(12);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(selected ? Color.WHITE : Color.rgb(203, 213, 225));
+        b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
+        b.setPadding(0, 0, 0, 0);
+        b.setBackground(selected ? gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.TRANSPARENT, Color.TRANSPARENT, 999));
+        b.setLayoutParams(new LinearLayout.LayoutParams(0, -1, 1));
+        return b;
+    }
+
     private void addHeader(LinearLayout root, String subtitle) {
         LinearLayout hero = card(Color.rgb(15, 23, 42), Color.rgb(76, 29, 149), Color.rgb(190, 24, 93));
-        LinearLayout langRow = row();
-        Button bn = chip("বাংলা", bangla); Button en = chip("English", !bangla);
+        LinearLayout topBar = row(); topBar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView langLabel = text(t("ভাষা", "Language"), 12, true, Color.rgb(221, 214, 254));
+        langLabel.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        topBar.addView(langLabel);
+        LinearLayout segmented = row(); segmented.setGravity(Gravity.CENTER);
+        segmented.setBackground(gradient(Color.argb(52, 255, 255, 255), Color.argb(26, 255, 255, 255), 999));
+        segmented.setPadding(dp(4), dp(4), dp(4), dp(4));
+        segmented.setLayoutParams(new LinearLayout.LayoutParams(dp(196), dp(42)));
+        Button bn = languageButton("বাংলা", bangla);
+        Button en = languageButton("English", !bangla);
         bn.setOnClickListener(v -> { bangla = true; prefs.edit().putBoolean("bangla", true).apply(); showStep(); });
         en.setOnClickListener(v -> { bangla = false; prefs.edit().putBoolean("bangla", false).apply(); showStep(); });
-        langRow.addView(bn); langRow.addView(en); hero.addView(langRow);
+        segmented.addView(bn); segmented.addView(en); topBar.addView(segmented);
+        hero.addView(topBar);
         LinearLayout titleRow = row(); titleRow.setGravity(Gravity.CENTER_VERTICAL);
         KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) (((step >= 1 && step <= 10) ? 44 : (compact() ? 54 : 66)) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
         LinearLayout titleCol = new LinearLayout(this); titleCol.setOrientation(LinearLayout.VERTICAL); titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
