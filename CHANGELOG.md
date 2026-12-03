@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.1
+
+- Changed the share QR code and link to start the APK download directly.
+
 ## v2.0.0
 
 - Removed Day mode and matched the neon reference glass UI with circular stats and period switch.

@@ -59,9 +59,9 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/latest";
-    private static final int APP_QR_SIZE = 37;
-    private static final String APP_QR_PACKED = "/vDZK/wWEw9QbpcuOLt1gQXl26DMC67BDWkFB/qqqq/gGQ9nALdP9DJdg1zbSaO0SlIRQcpx/cjs5rdv4rHhW+vtGPqi2axn4PMmHdZIbSWWXBHU3mOORluU0xOvLcth2LRjWoYhaiEsLFa8kRxetw4i9rhJ1La92cvsCV0hjR92AioTfPqAeaXMV/rfICrwVyBjE7o4N4/d1bnotW6rMPupBFlXg8/vVT5LgA==";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.0.1/RMG-Machine-Maintenance-Survey-v2.0.1.apk";
+    private static final int APP_QR_SIZE = 49;
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1nqGGWl2684fnFC7BZ1kcfxB/qqqqqq/gHLBH+PAL4k2+E6vkKfquNClR/P5igd9WuaOA+00yM2UHkRuW9PUdK4CcmaKjyDXH9wofToUpEX/9Wp7eY64qquWDiY1sW68I19NjsPlb8PemnKU5guw9WjMOHy/wrv08v30fQ0fwkQurjmpxivZEyrH67FM/f8/Vr+8BEnMdQIOnu3LHDT6q3wKBQIg23byWGuxkMKykaMM1IcDFYbSrzzU+GmYK2unXWCiW8MLndVUjZqbvQxnLxqcLw+K7EbKJ8hvabhUaFTSTLibOvnHf+AfKEVwkY/jVaqBKpwVELHmNE7rxo+ce/11nD4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
