@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.11
+
+- Replaced vibrant Day mode styling with decent official survey colors; Neon mode remains unchanged.
+- Made BN/EN and DY/NE single animated sliding toggle buttons.
+
 ## v1.9.10
 
 - Changed BN/EN and DY/NE header controls to single tap-to-switch toggle buttons.
