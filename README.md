@@ -1,24 +1,47 @@
 # RMG Machine Maintenance Survey
 
-Mobile survey app for Maintenance Department service evaluation by Sewing Department.
+Android survey app for anonymous Maintenance Department service evaluation by the Sewing Department at BGL.
+
+## Current version
+
+- Version: 1.9.5
+- Package: `com.bitopibd.rmgsurvey.bgl`
+- Platform: Android
 
 ## Features
+
 - Anonymous mobile survey participation
 - Bangla/English language switch
-- One-question-per-step survey flow
+- Present date shown in the survey header
+- One scroll page with all questions and one final **Save and Lock** action
 - 10 maintenance service rating questions (5 to 1 and N/A)
-- Common problem selection
+- Tap a selected answer again to undo it
+- Notification tone when an answer is selected or removed
+- Voice listen/pause controls for each question
+- Spoken confirmation for selected or removed answers
+- Common problem selection with selected-problem count
 - Best area, improvement area, and suggestion fields
+- Optional voice opinion recording with the written opinion
 - Overall satisfaction rating
-- Local result summary with satisfaction percentage and grade
-- Admin panel with participant count and participation date/time
-- Supabase central submit settings with offline pending queue
-- CSV share/export
+- Full-screen responsive dark UI with entrance, pulse, and selection animations
+- Admin panel with participant count, participation date/time, results, and survey unlock/new survey control
+- Firebase Realtime Database central submit with offline pending queue
+- Local result summary and CSV share/export
 
 No respondent name, employee ID, line number, mobile number, or signature is collected.
 
-## Supabase
-See `docs/SUPABASE_CENTRAL_SUBMIT.md` for the central submit table setup. Use the Supabase anon key in the app admin settings; never put a service-role key in the app.
+## Central submit
+
+The current central-submit backend is Firebase Realtime Database. See `docs/FIREBASE_CENTRAL_SUBMIT.md` for setup notes. The older Supabase document is kept only as legacy reference.
+
+## Privacy
+
+Survey responses are anonymous. Optional voice opinion audio is included only when the respondent records it. Do not put private service keys or admin secrets in the app or repository.
 
 ## Developer
-@2026 K A Rahman
+
+K A Rahman
+
+## Copyright
+
+Copyright © 2026 K A Rahman. All rights reserved. See `LICENSE`.

@@ -8,6 +8,8 @@ import java.io.File;
 import android.util.Base64;
 import android.media.MediaRecorder;
 import android.media.MediaPlayer;
+import android.media.AudioManager;
+import android.media.ToneGenerator;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.Manifest;
@@ -111,6 +113,9 @@ public class MainActivity extends Activity {
     private TextView clockTime;
     private TextView clockDate;
     private TextView clockSecond;
+    private TextView answeredValueText;
+    private TextView completeValueText;
+    private ProgressBar surveyProgressBar;
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
     private final Runnable clockTick = new Runnable() { @Override public void run() { updateClock(); clockHandler.postDelayed(this, 1000); } };
 
@@ -189,6 +194,24 @@ public class MainActivity extends Activity {
         String text = bangla ? ("আপনি এই উত্তরটি নির্বাচন করেছেন: অপশন " + label + ", " + meaning + "।") : ("You selected this answer: Option " + label + ", " + meaning + ".");
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "selected_answer");
     }
+
+    private void speakUndo(String label, String meaning) {
+        if (tts == null || !ttsReady) return;
+        configureFemaleVoice();
+        tts.stop();
+        String text = bangla ? ("আপনি এই উত্তরটি বাতিল করেছেন: অপশন " + label + ", " + meaning + "।") : ("You removed this answer: Option " + label + ", " + meaning + ".");
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "removed_answer");
+    }
+
+    private void playSelectionTone(boolean undo) {
+        try {
+            ToneGenerator tone = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85);
+            tone.startTone(undo ? ToneGenerator.TONE_PROP_NACK : ToneGenerator.TONE_PROP_ACK, undo ? 120 : 160);
+            new Handler(Looper.getMainLooper()).postDelayed(tone::release, 300);
+        } catch (Exception ignored) { }
+    }
+
+    private String presentDate() { return new SimpleDateFormat("dd MMM yyyy", Locale.ENGLISH).format(new Date()); }
 
     private String t(String bn, String en) { return bangla ? bn : en; }
     private String[] questions() { return bangla ? questionsBn : questionsEn; }
@@ -370,8 +393,8 @@ public class MainActivity extends Activity {
         LinearLayout titleRow = row(); titleRow.setGravity(Gravity.CENTER_VERTICAL);
         KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) (((step >= 1 && step <= 10) ? 44 : (compact() ? 54 : 66)) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
         LinearLayout titleCol = new LinearLayout(this); titleCol.setOrientation(LinearLayout.VERTICAL); titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        titleCol.addView(text("Koda • RMG Survey", compact() ? 12 : 15, true, Color.rgb(196, 181, 253)));
         titleCol.addView(text(t("অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ", "Internal Customer Satisfaction Survey"), tiny() ? 19 : (compact() ? 22 : 27), true, Color.WHITE));
+        titleCol.addView(text(t("আজকের তারিখ: ", "Today: ") + presentDate(), compact() ? 12 : 14, true, Color.rgb(253, 224, 171)));
         titleRow.addView(titleCol); hero.addView(titleRow);
         hero.addView(text(subtitle, compact() ? 13 : 15, true, Color.rgb(255, 237, 213)));
         root.addView(hero);
@@ -421,11 +444,11 @@ public class MainActivity extends Activity {
         titles.addView(text(t("সেলাই বিভাগের মতামত • নামবিহীন", "Sewing Department Opinion • Anonymous"), compact() ? 12 : 14, false, Color.rgb(224, 242, 254)));
         top.addView(titles); widget.addView(top); pulse(icon);
         LinearLayout stats = row();
-        stats.addView(statBox(t("উত্তর", "Answered"), answered + "/10"));
-        stats.addView(statBox(t("সম্পূর্ণ", "Complete"), pct + "%"));
+        LinearLayout answeredBox = statBox(t("উত্তর", "Answered"), answered + "/10"); answeredValueText = (TextView) answeredBox.getChildAt(0); stats.addView(answeredBox);
+        LinearLayout completeBox = statBox(t("সম্পূর্ণ", "Complete"), pct + "%"); completeValueText = (TextView) completeBox.getChildAt(0); stats.addView(completeBox);
         stats.addView(statBox(t("সময়", "Time"), t("২ মিনিট", "2 min")));
         widget.addView(stats);
-        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); bar.setMax(10); bar.setProgress(answered); widget.addView(bar);
+        surveyProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); surveyProgressBar.setMax(10); surveyProgressBar.setProgress(answered); widget.addView(surveyProgressBar);
         TextView inspire = text(t("আপনার মতামতই উন্নতির শক্তি", "Your opinion is the power of improvement"), 14, true, Color.rgb(253, 224, 171));
         inspire.setGravity(Gravity.CENTER);
         widget.addView(inspire); pulse(inspire);
@@ -439,6 +462,13 @@ public class MainActivity extends Activity {
         TextView v = text(value, compact() ? 17 : 20, true, Color.WHITE); v.setGravity(Gravity.CENTER); box.addView(v);
         TextView l = text(label, 12, false, Color.rgb(224, 242, 254)); l.setGravity(Gravity.CENTER); box.addView(l);
         return box;
+    }
+
+    private void updateSurveyProgress() {
+        int answered = 0; for (int r : ratings) if (r != -1) answered++;
+        if (answeredValueText != null) answeredValueText.setText(answered + "/10");
+        if (completeValueText != null) completeValueText.setText((answered * 10) + "%");
+        if (surveyProgressBar != null) surveyProgressBar.setProgress(answered);
     }
 
     private void addClockWidget(LinearLayout root) {
@@ -517,7 +547,14 @@ public class MainActivity extends Activity {
                 b.setTextSize(compact() ? 13 : 15); b.setGravity(Gravity.CENTER); b.setPadding(8, compact() ? 10 : 14, 8, compact() ? 10 : 14);
                 LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1); bp.setMargins(3, 3, 3, 3); b.setLayoutParams(bp);
                 final String selectedLabel = label; final String selectedMeaning = bangla ? meaningsBn[j] : meaningsEn[j];
-                b.setOnClickListener(v -> { ratings[idx] = value; prefs.edit().putInt("rating_" + idx, value).apply(); for (Button x : buttons) styleOption(x, x == b); pop(b); speakSelection(selectedLabel, selectedMeaning); });
+                b.setOnClickListener(v -> {
+                    boolean undo = ratings[idx] == value;
+                    ratings[idx] = undo ? -1 : value;
+                    prefs.edit().putInt("rating_" + idx, ratings[idx]).apply();
+                    for (Button x : buttons) styleOption(x, !undo && x == b);
+                    pop(b); playSelectionTone(undo); updateSurveyProgress();
+                    if (undo) speakUndo(selectedLabel, selectedMeaning); else speakSelection(selectedLabel, selectedMeaning);
+                });
                 orow.addView(b);
             }
             q.addView(orow);
@@ -585,7 +622,19 @@ public class MainActivity extends Activity {
         over.addView(text(t("সামগ্রিক সন্তুষ্টি", "Overall Satisfaction"), 23, true, Color.WHITE));
         over.addView(text(t("শেষে আপনার সামগ্রিক মূল্যায়ন দিন।", "Please give your overall rating."), 15, false, Color.WHITE));
         LinearLayout orow = row(); List<Button> obuttons = new ArrayList<>();
-        for (int n = 5; n >= 1; n--) { final int val = n; Button b = chip(String.valueOf(n), overall == val); obuttons.add(b); b.setOnClickListener(v -> { overall = val; for (Button x : obuttons) styleChip(x, x == b); pop(b); speakSelection(String.valueOf(val), bangla ? "সামগ্রিক সন্তুষ্টি" : "Overall satisfaction"); }); orow.addView(b); }
+        for (int n = 5; n >= 1; n--) {
+            final int val = n;
+            Button b = chip(String.valueOf(n), overall == val);
+            obuttons.add(b);
+            b.setOnClickListener(v -> {
+                boolean undo = overall == val;
+                overall = undo ? 0 : val;
+                for (Button x : obuttons) styleChip(x, !undo && x == b);
+                pop(b); playSelectionTone(undo);
+                if (undo) speakUndo(String.valueOf(val), bangla ? "সামগ্রিক সন্তুষ্টি" : "Overall satisfaction"); else speakSelection(String.valueOf(val), bangla ? "সামগ্রিক সন্তুষ্টি" : "Overall satisfaction");
+            });
+            orow.addView(b);
+        }
         over.addView(orow); root.addView(over);
     }
 
