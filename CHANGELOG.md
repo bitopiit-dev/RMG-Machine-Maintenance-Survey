@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.7
+
+- Added neon mode inspired by glowing navy reference cards.
+- Added Day/Night/Neon theme toggle with neon borders, buttons, inputs, and animated background.
+
 ## v1.9.6
 
 - Added colourful vibrant day mode with a Day/Night toggle.

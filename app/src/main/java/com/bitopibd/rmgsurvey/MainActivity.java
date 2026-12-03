@@ -54,6 +54,9 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = true;
+    private boolean neonMode = false;
+    private String themeMode = "day";
+    private int neonCardIndex = 0;
     private String headerScreen = "survey";
     private final String[] questionsBn = {
         "সেলাই মেশিন/ইকুইপমেন্টে সমস্যা জানালে মেইনটেন্যান্স টিম দ্রুত সাড়া দেয়।",
@@ -125,7 +128,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("survey", MODE_PRIVATE);
         bangla = prefs.getBoolean("bangla", true);
-        dayMode = prefs.getBoolean("day_mode", true);
+        themeMode = prefs.getString("theme_mode", prefs.getBoolean("day_mode", true) ? "day" : "night");
+        applyThemeMode(themeMode);
         clockHandler.post(clockTick);
         initVoice();
         showSurvey();
@@ -236,6 +240,37 @@ public class MainActivity extends Activity {
         hsv[1] = Math.max(0.34f, Math.min(0.62f, hsv[1] * 0.72f));
         hsv[2] = 0.98f;
         return Color.HSVToColor(Color.alpha(color), hsv);
+    }
+
+    private void applyThemeMode(String mode) {
+        themeMode = mode;
+        dayMode = "day".equals(mode);
+        neonMode = "neon".equals(mode);
+    }
+
+    private void saveThemeMode(String mode) {
+        applyThemeMode(mode);
+        prefs.edit().putString("theme_mode", mode).putBoolean("day_mode", dayMode).apply();
+    }
+
+    private int neonPaletteColor() {
+        int[] colors = {Color.rgb(168, 85, 247), Color.rgb(56, 189, 248), Color.rgb(249, 115, 22), Color.rgb(45, 212, 191), Color.rgb(236, 72, 153), Color.rgb(34, 197, 94)};
+        return colors[(neonCardIndex++) % colors.length];
+    }
+
+    private int neonDeepColor(int color) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(color, hsv);
+        hsv[1] = Math.max(0.58f, Math.min(0.92f, hsv[1]));
+        hsv[2] = 0.30f;
+        return Color.HSVToColor(Color.alpha(color), hsv);
+    }
+
+    private GradientDrawable neonCardBackground() {
+        int neon = neonPaletteColor();
+        GradientDrawable g = gradient(neonDeepColor(neon), Color.rgb(5, 10, 28), Color.rgb(8, 14, 36), 28);
+        g.setStroke(3, neon);
+        return g;
     }
 
     private void applyStatusBarTheme() {
@@ -387,8 +422,9 @@ public class MainActivity extends Activity {
 
     private LinearLayout screenRoot(boolean fixed) {
         FrameLayout frame = new FrameLayout(this);
+        neonCardIndex = 0;
         applyStatusBarTheme();
-        frame.addView(new AnimatedBackgroundView(this, dayMode), new FrameLayout.LayoutParams(-1, -1));
+        frame.addView(new AnimatedBackgroundView(this, themeMode), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(8), statusBarHeight() + dp(8), dp(8), fixed ? dp(58) : dp(24));
         root.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
@@ -399,10 +435,10 @@ public class MainActivity extends Activity {
             root.setMinimumHeight(getResources().getDisplayMetrics().heightPixels);
             scroll.addView(root); frame.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         }
-        TextView signature = text("@2026 K A Rahman", 13, true, dayMode ? Color.rgb(124, 58, 237) : Color.rgb(250, 204, 21));
+        TextView signature = text("@2026 K A Rahman", 13, true, neonMode ? Color.rgb(103, 232, 249) : (dayMode ? Color.rgb(124, 58, 237) : Color.rgb(250, 204, 21)));
         signature.setGravity(Gravity.END);
         signature.setPadding(14, 8, 14, 8);
-        signature.setBackground(dayMode ? gradient(Color.argb(225, 255, 255, 255), Color.argb(190, 254, 249, 195), 999) : gradient(Color.argb(150, 15, 23, 42), Color.argb(110, 69, 26, 3), 999));
+        signature.setBackground(neonMode ? gradient(Color.argb(195, 5, 10, 28), Color.argb(170, 30, 27, 75), 999) : (dayMode ? gradient(Color.argb(225, 255, 255, 255), Color.argb(190, 254, 249, 195), 999) : gradient(Color.argb(150, 15, 23, 42), Color.argb(110, 69, 26, 3), 999)));
         FrameLayout.LayoutParams sigParams = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         sigParams.setMargins(0, 0, 18, 16);
         frame.addView(signature, sigParams);
@@ -418,7 +454,7 @@ public class MainActivity extends Activity {
         b.setTextColor(selected ? Color.WHITE : (dayMode ? Color.rgb(71, 85, 105) : Color.rgb(203, 213, 225)));
         b.setMinWidth(0); b.setMinimumWidth(0); b.setMinHeight(0); b.setMinimumHeight(0);
         b.setPadding(0, 0, 0, 0);
-        b.setBackground(selected ? gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.TRANSPARENT, Color.TRANSPARENT, 999));
+        b.setBackground(selected ? (neonMode ? gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), 999) : gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999)) : gradient(Color.TRANSPARENT, Color.TRANSPARENT, 999));
         b.setLayoutParams(new LinearLayout.LayoutParams(0, -1, 1));
         return b;
     }
@@ -430,7 +466,7 @@ public class MainActivity extends Activity {
         langLabel.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         topBar.addView(langLabel);
         LinearLayout segmented = row(); segmented.setGravity(Gravity.CENTER);
-        segmented.setBackground(dayMode ? gradient(Color.argb(190, 255, 255, 255), Color.argb(130, 255, 255, 255), 999) : gradient(Color.argb(52, 255, 255, 255), Color.argb(26, 255, 255, 255), 999));
+        segmented.setBackground(neonMode ? gradient(Color.argb(42, 34, 211, 238), Color.argb(30, 168, 85, 247), 999) : (dayMode ? gradient(Color.argb(190, 255, 255, 255), Color.argb(130, 255, 255, 255), 999) : gradient(Color.argb(52, 255, 255, 255), Color.argb(26, 255, 255, 255), 999)));
         segmented.setPadding(dp(4), dp(4), dp(4), dp(4));
         segmented.setLayoutParams(new LinearLayout.LayoutParams(dp(196), dp(42)));
         Button bn = languageButton("বাংলা", bangla);
@@ -444,14 +480,16 @@ public class MainActivity extends Activity {
         modeLabel.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         themeBar.addView(modeLabel);
         LinearLayout themeSegmented = row(); themeSegmented.setGravity(Gravity.CENTER);
-        themeSegmented.setBackground(dayMode ? gradient(Color.argb(190, 255, 255, 255), Color.argb(130, 255, 255, 255), 999) : gradient(Color.argb(52, 255, 255, 255), Color.argb(26, 255, 255, 255), 999));
+        themeSegmented.setBackground(neonMode ? gradient(Color.argb(42, 34, 211, 238), Color.argb(30, 168, 85, 247), 999) : (dayMode ? gradient(Color.argb(190, 255, 255, 255), Color.argb(130, 255, 255, 255), 999) : gradient(Color.argb(52, 255, 255, 255), Color.argb(26, 255, 255, 255), 999)));
         themeSegmented.setPadding(dp(4), dp(4), dp(4), dp(4));
-        themeSegmented.setLayoutParams(new LinearLayout.LayoutParams(dp(196), dp(40)));
-        Button dayBtn = languageButton(t("☀ দিন", "☀ Day"), dayMode);
-        Button nightBtn = languageButton(t("🌙 রাত", "🌙 Night"), !dayMode);
-        dayBtn.setOnClickListener(v -> { dayMode = true; prefs.edit().putBoolean("day_mode", true).apply(); refreshHeaderScreen(); });
-        nightBtn.setOnClickListener(v -> { dayMode = false; prefs.edit().putBoolean("day_mode", false).apply(); refreshHeaderScreen(); });
-        themeSegmented.addView(dayBtn); themeSegmented.addView(nightBtn); themeBar.addView(themeSegmented);
+        themeSegmented.setLayoutParams(new LinearLayout.LayoutParams(dp(248), dp(40)));
+        Button dayBtn = languageButton(t("☀ দিন", "☀ Day"), themeMode.equals("day"));
+        Button nightBtn = languageButton(t("🌙 রাত", "🌙 Night"), themeMode.equals("night"));
+        Button neonBtn = languageButton("✦ Neon", themeMode.equals("neon"));
+        dayBtn.setOnClickListener(v -> { saveThemeMode("day"); refreshHeaderScreen(); });
+        nightBtn.setOnClickListener(v -> { saveThemeMode("night"); refreshHeaderScreen(); });
+        neonBtn.setOnClickListener(v -> { saveThemeMode("neon"); refreshHeaderScreen(); });
+        themeSegmented.addView(dayBtn); themeSegmented.addView(nightBtn); themeSegmented.addView(neonBtn); themeBar.addView(themeSegmented);
         hero.addView(themeBar);
         LinearLayout titleRow = row(); titleRow.setGravity(Gravity.CENTER_VERTICAL);
         KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) (((step >= 1 && step <= 10) ? 44 : (compact() ? 54 : 66)) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
@@ -522,7 +560,7 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout statBox(String label, String value) {
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(10, compact() ? 7 : 12, 10, compact() ? 7 : 12); box.setBackground(dayMode ? gradient(Color.argb(195, 255, 255, 255), Color.argb(125, 255, 255, 255), 18) : gradient(Color.argb(70, 255, 255, 255), Color.argb(35, 255, 255, 255), 18));
+        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setGravity(Gravity.CENTER); box.setPadding(10, compact() ? 7 : 12, 10, compact() ? 7 : 12); box.setBackground(neonMode ? gradient(Color.argb(58, 34, 211, 238), Color.argb(38, 168, 85, 247), 18) : (dayMode ? gradient(Color.argb(195, 255, 255, 255), Color.argb(125, 255, 255, 255), 18) : gradient(Color.argb(70, 255, 255, 255), Color.argb(35, 255, 255, 255), 18)));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1); p.setMargins(5, 8, 5, 8); box.setLayoutParams(p);
         TextView v = text(value, compact() ? 17 : 20, true, Color.WHITE); v.setGravity(Gravity.CENTER); box.addView(v);
         TextView l = text(label, 12, false, Color.rgb(224, 242, 254)); l.setGravity(Gravity.CENTER); box.addView(l);
@@ -592,7 +630,7 @@ public class MainActivity extends Activity {
         qText.setPadding(2, 8, 2, 8);
         q.addView(qText);
         LinearLayout voiceBar = row(); voiceBar.setGravity(Gravity.CENTER_VERTICAL);
-        voiceBar.setBackground(dayMode ? gradient(Color.rgb(224, 242, 254), Color.rgb(237, 233, 255), 22) : gradient(Color.argb(55, 255, 255, 255), Color.argb(25, 255, 255, 255), 22));
+        voiceBar.setBackground(neonMode ? gradient(Color.argb(70, 34, 211, 238), Color.argb(45, 168, 85, 247), 22) : (dayMode ? gradient(Color.rgb(224, 242, 254), Color.rgb(237, 233, 255), 22) : gradient(Color.argb(55, 255, 255, 255), Color.argb(25, 255, 255, 255), 22)));
         voiceBar.setPadding(8, 6, 8, 6);
         TextView voiceLabel = text(t("ভয়েস", "Voice"), 13, true, Color.rgb(253, 224, 171));
         voiceLabel.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
@@ -651,8 +689,8 @@ public class MainActivity extends Activity {
             c.setTypeface(Typeface.DEFAULT_BOLD);
             c.setLineSpacing(0, 1.12f);
             c.setPadding(18, 14, 18, 14);
-            GradientDrawable cbBg = dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255), 20) : gradient(Color.argb(48, 255, 255, 255), Color.argb(24, 255, 255, 255), 20);
-            if (dayMode) cbBg.setStroke(2, Color.rgb(147, 197, 253));
+            GradientDrawable cbBg = neonMode ? gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 20) : (dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255), 20) : gradient(Color.argb(48, 255, 255, 255), Color.argb(24, 255, 255, 255), 20));
+            if (dayMode) cbBg.setStroke(2, Color.rgb(147, 197, 253)); else if (neonMode) cbBg.setStroke(2, Color.rgb(45, 212, 191));
             c.setBackground(cbBg);
             c.setButtonTintList(new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}}, new int[]{Color.rgb(34, 197, 94), dayMode ? Color.rgb(100, 116, 139) : Color.rgb(203, 213, 225)}));
             c.setChecked(problemSelected[j]);
@@ -881,19 +919,19 @@ public class MainActivity extends Activity {
     private String clean(String s) { return s == null ? "" : s.replace(",", " ").replace("\n", " ").trim(); }
 
     private View spacer() { View v = new View(this); v.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1)); return v; }
-    private LinearLayout card(int c1, int c2, int c3) { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(compact() ? 18 : 26, compact() ? 16 : 24, compact() ? 18 : 26, compact() ? 16 : 24); GradientDrawable bg = dayMode ? gradient(dayCardColor(c1), dayCardColor(c2), dayCardColor(c3), 28) : gradient(c1, c2, c3, 28); if (dayMode) bg.setStroke(2, Color.argb(170, 255, 255, 255)); l.setBackground(bg); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, compact() ? 10 : 18); l.setLayoutParams(p); return l; }
-    private LinearLayout darkCard() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(compact() ? 18 : 24, compact() ? 15 : 22, compact() ? 18 : 24, compact() ? 15 : 22); GradientDrawable g = dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255), Color.rgb(250, 245, 255), 28) : gradient(Color.argb(235, 15, 23, 42), Color.argb(235, 30, 27, 75), 28); g.setStroke(2, dayMode ? Color.rgb(56, 189, 248) : Color.rgb(124, 58, 237)); l.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, compact() ? 10 : 16); l.setLayoutParams(p); return l; }
+    private LinearLayout card(int c1, int c2, int c3) { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(compact() ? 18 : 26, compact() ? 16 : 24, compact() ? 18 : 26, compact() ? 16 : 24); GradientDrawable bg = neonMode ? neonCardBackground() : (dayMode ? gradient(dayCardColor(c1), dayCardColor(c2), dayCardColor(c3), 28) : gradient(c1, c2, c3, 28)); if (dayMode) bg.setStroke(2, Color.argb(170, 255, 255, 255)); l.setBackground(bg); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, compact() ? 10 : 18); l.setLayoutParams(p); return l; }
+    private LinearLayout darkCard() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(compact() ? 18 : 24, compact() ? 15 : 22, compact() ? 18 : 24, compact() ? 15 : 22); GradientDrawable g = neonMode ? neonCardBackground() : (dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255), Color.rgb(250, 245, 255), 28) : gradient(Color.argb(235, 15, 23, 42), Color.argb(235, 30, 27, 75), 28)); if (!neonMode) g.setStroke(2, dayMode ? Color.rgb(56, 189, 248) : Color.rgb(124, 58, 237)); l.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, compact() ? 10 : 16); l.setLayoutParams(p); return l; }
     private LinearLayout row() { LinearLayout r = new LinearLayout(this); r.setOrientation(LinearLayout.HORIZONTAL); r.setGravity(Gravity.CENTER); return r; }
     private GradientDrawable gradient(int c1, int c2, int radius) { return gradient(c1, c2, c2, radius); }
     private GradientDrawable gradient(int c1, int c2, int c3, int radius) { GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2, c3}); g.setCornerRadius(radius); return g; }
     private Button chip(String label, boolean selected) { Button b = new Button(this); b.setText(label); b.setTextSize(compact() ? 14 : 15); b.setPadding(14, compact() ? 7 : 10, 14, compact() ? 7 : 10); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins(4, 6, 4, 6); b.setLayoutParams(p); styleChip(b, selected); return b; }
-    private void styleChip(Button b, boolean selected) { if (dayMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(30, 41, 59)); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.rgb(255, 255, 255), Color.rgb(237, 233, 255), 999); if (!selected) g.setStroke(2, Color.rgb(147, 197, 253)); b.setBackground(g); return; } b.setTextColor(selected ? Color.WHITE : Color.rgb(221, 214, 254)); b.setBackground(selected ? gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.rgb(30, 41, 59), Color.rgb(51, 65, 85), 999)); }
+    private void styleChip(Button b, boolean selected) { if (neonMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), 999) : gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 999); g.setStroke(2, selected ? Color.rgb(103, 232, 249) : Color.rgb(56, 189, 248)); b.setBackground(g); return; } if (dayMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(30, 41, 59)); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.rgb(255, 255, 255), Color.rgb(237, 233, 255), 999); if (!selected) g.setStroke(2, Color.rgb(147, 197, 253)); b.setBackground(g); return; } b.setTextColor(selected ? Color.WHITE : Color.rgb(221, 214, 254)); b.setBackground(selected ? gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.rgb(30, 41, 59), Color.rgb(51, 65, 85), 999)); }
     private Button optionButton(String s, boolean selected) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 15 : 17); b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); b.setPadding(20, compact() ? 11 : 18, 20, compact() ? 11 : 18); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, compact() ? 3 : 6, 0, compact() ? 3 : 6); b.setLayoutParams(p); styleOption(b, selected); return b; }
-    private void styleOption(Button b, boolean selected) { b.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT); if (dayMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(15, 23, 42)); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 22) : gradient(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255), Color.rgb(250, 245, 255), 22); g.setStroke(2, selected ? Color.rgb(125, 211, 252) : Color.rgb(147, 197, 253)); b.setBackground(g); return; } b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 22) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 22); g.setStroke(2, selected ? Color.rgb(125, 211, 252) : Color.rgb(71, 85, 105)); b.setBackground(g); }
-    private Button primaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 16 : 18); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextColor(Color.WHITE); b.setBackground(gradient(Color.rgb(124, 58, 237), Color.rgb(236, 72, 153), Color.rgb(249, 115, 22), 999)); b.setPadding(16, compact() ? 14 : 20, 16, compact() ? 14 : 20); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, compact() ? 5 : 8, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
-    private Button secondaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 14 : 16); if (dayMode) { b.setTextColor(Color.rgb(30, 41, 59)); GradientDrawable g = gradient(Color.rgb(255, 255, 255), Color.rgb(237, 233, 255), 999); g.setStroke(2, Color.rgb(167, 139, 250)); b.setBackground(g); } else { b.setTextColor(Color.rgb(221, 214, 254)); b.setBackground(gradient(Color.rgb(30, 41, 59), Color.rgb(15, 23, 42), 999)); } b.setPadding(14, compact() ? 11 : 16, 14, compact() ? 11 : 16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 3, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
+    private void styleOption(Button b, boolean selected) { b.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT); if (neonMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), 22) : gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 22); g.setStroke(2, selected ? Color.rgb(103, 232, 249) : Color.rgb(56, 189, 248)); b.setBackground(g); return; } if (dayMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(15, 23, 42)); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 22) : gradient(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255), Color.rgb(250, 245, 255), 22); g.setStroke(2, selected ? Color.rgb(125, 211, 252) : Color.rgb(147, 197, 253)); b.setBackground(g); return; } b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 22) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 22); g.setStroke(2, selected ? Color.rgb(125, 211, 252) : Color.rgb(71, 85, 105)); b.setBackground(g); }
+    private Button primaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 16 : 18); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextColor(Color.WHITE); GradientDrawable pg = neonMode ? gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), 999) : gradient(Color.rgb(124, 58, 237), Color.rgb(236, 72, 153), Color.rgb(249, 115, 22), 999); if (neonMode) pg.setStroke(2, Color.rgb(103, 232, 249)); b.setBackground(pg); b.setPadding(16, compact() ? 14 : 20, 16, compact() ? 14 : 20); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, compact() ? 5 : 8, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
+    private Button secondaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 14 : 16); if (neonMode) { b.setTextColor(Color.rgb(241, 245, 249)); GradientDrawable g = gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 999); g.setStroke(2, Color.rgb(168, 85, 247)); b.setBackground(g); } else if (dayMode) { b.setTextColor(Color.rgb(30, 41, 59)); GradientDrawable g = gradient(Color.rgb(255, 255, 255), Color.rgb(237, 233, 255), 999); g.setStroke(2, Color.rgb(167, 139, 250)); b.setBackground(g); } else { b.setTextColor(Color.rgb(221, 214, 254)); b.setBackground(gradient(Color.rgb(30, 41, 59), Color.rgb(15, 23, 42), 999)); } b.setPadding(14, compact() ? 11 : 16, 14, compact() ? 11 : 16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 3, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
     private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(themedTextColor(color)); t.setPadding(0, compact() ? 5 : 8, 0, compact() ? 4 : 6); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
-    private EditText input(String hint) { EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(dayMode ? Color.rgb(100, 116, 139) : Color.rgb(148, 163, 184)); e.setTextColor(dayMode ? Color.rgb(15, 23, 42) : Color.WHITE); e.setTextSize(compact() ? 15 : 16); e.setPadding(18, compact() ? 12 : 18, 18, compact() ? 12 : 18); GradientDrawable g = dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255), 18) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 18); if (dayMode) g.setStroke(2, Color.rgb(147, 197, 253)); e.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); e.setLayoutParams(p); return e; }
+    private EditText input(String hint) { EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(dayMode ? Color.rgb(100, 116, 139) : Color.rgb(148, 163, 184)); e.setTextColor(dayMode ? Color.rgb(15, 23, 42) : Color.WHITE); e.setTextSize(compact() ? 15 : 16); e.setPadding(18, compact() ? 12 : 18, 18, compact() ? 12 : 18); GradientDrawable g = neonMode ? gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 18) : (dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255), 18) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 18)); if (dayMode) g.setStroke(2, Color.rgb(147, 197, 253)); else if (neonMode) g.setStroke(2, Color.rgb(56, 189, 248)); e.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); e.setLayoutParams(p); return e; }
 
     public static class KodaAvatarView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -932,12 +970,31 @@ public class MainActivity extends Activity {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private long start = System.currentTimeMillis();
         private final boolean dayMode;
-        public AnimatedBackgroundView(Context context, boolean dayMode) { super(context); this.dayMode = dayMode; setBackgroundColor(dayMode ? Color.rgb(248, 250, 252) : Color.rgb(2, 6, 23)); }
+        private final boolean neonMode;
+        public AnimatedBackgroundView(Context context, String themeMode) { super(context); this.dayMode = "day".equals(themeMode); this.neonMode = "neon".equals(themeMode); setBackgroundColor(dayMode ? Color.rgb(248, 250, 252) : (neonMode ? Color.rgb(2, 6, 20) : Color.rgb(2, 6, 23))); }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float w = getWidth(); float h = getHeight(); float t = (System.currentTimeMillis() - start) / 1000f;
             paint.setStyle(Paint.Style.FILL);
-            if (dayMode) {
+            if (neonMode) {
+                drawGlow(canvas, w * (0.20f + 0.07f * (float)Math.sin(t * 0.7)), h * (0.16f + 0.05f * (float)Math.cos(t * 0.5)), w * 0.44f, Color.argb(105, 124, 58, 237));
+                drawGlow(canvas, w * (0.84f + 0.05f * (float)Math.cos(t * 0.6)), h * (0.24f + 0.07f * (float)Math.sin(t * 0.4)), w * 0.38f, Color.argb(95, 236, 72, 153));
+                drawGlow(canvas, w * (0.42f + 0.09f * (float)Math.sin(t * 0.35)), h * (0.84f + 0.04f * (float)Math.cos(t * 0.8)), w * 0.48f, Color.argb(90, 249, 115, 22));
+                drawGlow(canvas, w * (0.72f + 0.06f * (float)Math.sin(t * 0.45)), h * (0.68f + 0.05f * (float)Math.cos(t * 0.55)), w * 0.36f, Color.argb(85, 45, 212, 191));
+                int[] dots = {Color.argb(150, 56, 189, 248), Color.argb(150, 168, 85, 247), Color.argb(150, 249, 115, 22), Color.argb(150, 45, 212, 191), Color.argb(150, 236, 72, 153)};
+                for (int i = 0; i < 48; i++) {
+                    float x = (float)((i * 97 + t * (20 + (i % 7) * 5)) % (w + 80)) - 40;
+                    float y = (float)((i * 61 + Math.sin(t + i) * 24) % (h + 40));
+                    paint.setColor(dots[i % dots.length]);
+                    canvas.drawCircle(x, y, 2 + (i % 4), paint);
+                }
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3);
+                for (int i = 0; i < 4; i++) {
+                    paint.setColor(i % 2 == 0 ? Color.argb(80, 168, 85, 247) : Color.argb(80, 56, 189, 248));
+                    float y = h * (0.18f + i * 0.2f) + (float)Math.sin(t * 1.3 + i) * 18;
+                    canvas.drawLine(0, y, w, y + (float)Math.cos(t + i) * 28, paint);
+                }
+            } else if (dayMode) {
                 drawGlow(canvas, w * (0.18f + 0.07f * (float)Math.sin(t * 0.7)), h * (0.16f + 0.05f * (float)Math.cos(t * 0.5)), w * 0.44f, Color.argb(95, 56, 189, 248));
                 drawGlow(canvas, w * (0.84f + 0.05f * (float)Math.cos(t * 0.6)), h * (0.24f + 0.07f * (float)Math.sin(t * 0.4)), w * 0.38f, Color.argb(85, 244, 114, 182));
                 drawGlow(canvas, w * (0.42f + 0.09f * (float)Math.sin(t * 0.35)), h * (0.84f + 0.04f * (float)Math.cos(t * 0.8)), w * 0.48f, Color.argb(80, 251, 146, 60));
