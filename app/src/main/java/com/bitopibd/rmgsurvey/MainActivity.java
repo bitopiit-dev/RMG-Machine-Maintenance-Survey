@@ -443,6 +443,16 @@ public class MainActivity extends Activity {
         Button back = secondaryButton(t("জরিপে ফিরুন", "Back to Survey")); back.setOnClickListener(v -> showStep()); root.addView(back);
     }
 
+    private void unlockSurveyForAdmin() {
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.putBoolean("survey_locked", false);
+        editor.remove("survey_locked_at");
+        for (int i = 0; i < 10; i++) editor.remove("rating_" + i);
+        editor.apply();
+        Toast.makeText(this, t("সার্ভে আনলক হয়েছে", "Survey unlocked"), Toast.LENGTH_SHORT).show();
+        showSurvey();
+    }
+
     private void showAdminPanel() {
         stopVoice();
         LinearLayout root = screenRoot();
@@ -466,6 +476,7 @@ public class MainActivity extends Activity {
         stats.addView(statBox(t("আজকে", "Today"), String.valueOf(today)));
         stats.addView(statBox(t("সন্তুষ্টি", "Satisfaction"), pct + "%"));
         root.addView(stats);
+        Button unlock = primaryButton(t("🔓 সার্ভে আনলক / নতুন সার্ভে", "🔓 Unlock Survey / New Survey")); unlock.setOnClickListener(v -> unlockSurveyForAdmin()); root.addView(unlock);
         LinearLayout central = darkCard();
         central.addView(text(t("Central Submit সেটিংস", "Central Submit Settings"), 20, true, Color.WHITE));
         String pending = prefs.getString("pending_rows", "");
