@@ -74,9 +74,9 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.1/RMG-Machine-Maintenance-Survey-v2.1.1.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.2/RMG-Machine-Maintenance-Survey-v2.1.2.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1jaGGWl26+ofnFC7BUqkcfxB/qqqqqq/gHMRH+PAL5e2+E6vkAleuNClRzJHigd9Wu3KA+00yIiNnkRuW5AQ9K4CcuYKjyDWH4wofToUpFH/9Wp7eYC4qquWDi81sW68I1+tjsPlb8De3nKU5gu4xGjMOHy/89v08v30Qg0fwkQusDGpxivZH8rH67FM+ns/Vr+8RHvMdQIObfVLHDb60rRKBQIgT3byWGuxuEKykaMM4KcDFYbSryzU+GmYL2unXWCiXUMLndVUjprdvQxnLxqeLw+K7EbFB8hvabhdmFTSTLiRGvnHf+AYDEVwkY/jy6qBKpwXlLHmNE7rxg+ce/11VL4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1vKGGWl264ofnFC7BRwkcfxB/qqqqqq/gFRBH+PAL5Ke+E6vkIFKuNClR7vpigd9WuHDA+00yM6MHkRuW9DctK4CcuYKjyDWH5wofToUpEn/9Wp6+Zi4qquWDiQ1sW68I14NjsPlb8H+mHKU5gow9mjMOHy/pfv08v30QA0fwkQuphGpxivZFA7H67FM/9E/Vr+8BrTMdQIO3WxLHC76oLjKBQIgkvbyWGuxhkKykaMM1IcDFYbSqRzU+GmYJnOnXWCiXUMLndVUjZqfvQxnLxqNLw+K7EbFh8hvabhEWFTSTLiX6vnHf+AS4EVwkY/jsaqBKpwV1bHmNE7qVo+ce/11mP4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -1004,6 +1004,10 @@ public class MainActivity extends Activity {
         hero.addView(text(t("জরিপ ড্যাশবোর্ড", "Survey Dashboard"), 27, true, Color.WHITE));
         hero.addView(text(isAdmin ? t("ইনস্টল, সম্পূর্ণ জরিপ, ফলাফল ও গ্রাফ", "Installs, completed surveys, results and graph") : t("মনিটর ভিউ: ড্যাশবোর্ড ও ফলাফল", "Monitor view: dashboard and results"), 15, false, Color.WHITE));
         root.addView(hero);
+        LinearLayout adminActions = row();
+        Button backToUser = secondaryButton(t("ইউজার ইন্টারফেসে ফিরুন", "Back to User Interface")); backToUser.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); backToUser.setOnClickListener(v -> showStep()); adminActions.addView(backToUser);
+        Button logout = primaryButton(t("লগআউট", "Logout")); logout.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); logout.setOnClickListener(v -> { adminRole = ""; adminDataLoaded = false; adminDataStatus = ""; Toast.makeText(this, t("লগআউট হয়েছে", "Logged out"), Toast.LENGTH_SHORT).show(); showStep(); }); adminActions.addView(logout);
+        root.addView(adminActions);
         LinearLayout stats = row();
         stats.addView(statBox(t("ইনস্টল ডিভাইস", "Installed Devices"), centralInstallCount >= 0 ? String.valueOf(centralInstallCount) : t("লোড হচ্ছে", "Loading")));
         stats.addView(statBox(t("সম্পূর্ণ জরিপ", "Completed"), String.valueOf(displayRows.size())));
@@ -1117,7 +1121,8 @@ public class MainActivity extends Activity {
         } else {
             root.addView(text(t("মনিটর শুধু ড্যাশবোর্ড, ফলাফল ও রিপোর্ট দেখতে পারবে।", "Monitor can view dashboard, results and reports only."), 14, false, Color.rgb(203, 213, 225)));
         }
-        Button back = secondaryButton(t("জরিপে ফিরুন", "Back to Survey")); back.setOnClickListener(v -> showStep()); root.addView(back);
+        Button back = secondaryButton(t("ইউজার ইন্টারফেসে ফিরুন", "Back to User Interface")); back.setOnClickListener(v -> showStep()); root.addView(back);
+        Button logoutBottom = primaryButton(t("লগআউট করে ইউজার ইন্টারফেসে ফিরুন", "Logout & Back to User Interface")); logoutBottom.setOnClickListener(v -> { adminRole = ""; adminDataLoaded = false; adminDataStatus = ""; showStep(); }); root.addView(logoutBottom);
     }
 
     private ArrayList<String> localRows() {
@@ -1214,7 +1219,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.1.1");
+                body.put("app_version", "2.1.2");
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }

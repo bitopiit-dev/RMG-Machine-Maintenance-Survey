@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.2
+
+- Added admin Logout and Back to User Interface controls in the app and web admin dashboard.
+
 ## Web
 
 - Added a responsive web version for laptop and desktop use with auto-adjust layout.
