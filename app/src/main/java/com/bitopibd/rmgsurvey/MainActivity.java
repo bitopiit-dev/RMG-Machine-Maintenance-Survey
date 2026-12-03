@@ -1,6 +1,8 @@
 package com.bitopibd.rmgsurvey;
 
 import android.app.Activity;
+import android.animation.ValueAnimator;
+import android.animation.ObjectAnimator;
 import java.io.FileInputStream;
 import java.io.File;
 import android.util.Base64;
@@ -293,13 +295,30 @@ public class MainActivity extends Activity {
     private boolean compact() { return heightDp() < 780; }
     private boolean tiny() { return heightDp() < 660; }
 
+    private void animateIn(View view, int delayMs) {
+        view.setAlpha(0f);
+        view.setTranslationY(dp(18));
+        view.animate().alpha(1f).translationY(0f).setStartDelay(delayMs).setDuration(420).start();
+    }
+    private void pulse(View view) {
+        ObjectAnimator sx = ObjectAnimator.ofFloat(view, "scaleX", 1f, 1.08f);
+        sx.setDuration(900); sx.setRepeatMode(ValueAnimator.REVERSE); sx.setRepeatCount(ValueAnimator.INFINITE); sx.start();
+        ObjectAnimator sy = ObjectAnimator.ofFloat(view, "scaleY", 1f, 1.08f);
+        sy.setDuration(900); sy.setRepeatMode(ValueAnimator.REVERSE); sy.setRepeatCount(ValueAnimator.INFINITE); sy.start();
+    }
+    private void pop(View view) {
+        view.animate().cancel();
+        view.setScaleX(1f); view.setScaleY(1f);
+        view.animate().scaleX(1.06f).scaleY(1.06f).setDuration(110).withEndAction(() -> view.animate().scaleX(1f).scaleY(1f).setDuration(140).start()).start();
+    }
+
     private LinearLayout screenRoot() { return screenRoot(false); }
 
     private LinearLayout screenRoot(boolean fixed) {
         FrameLayout frame = new FrameLayout(this);
         frame.addView(new AnimatedBackgroundView(this), new FrameLayout.LayoutParams(-1, -1));
         LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), statusBarHeight() + dp(12), dp(16), fixed ? dp(58) : dp(28));
+        root.setPadding(dp(8), statusBarHeight() + dp(8), dp(8), fixed ? dp(58) : dp(24));
         root.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
         if (fixed) {
             frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
@@ -373,6 +392,7 @@ public class MainActivity extends Activity {
         submit.setOnClickListener(v -> submitStep());
         root.addView(submit);
         root.addView(text(t("সেভ করার পর উত্তর আর পরিবর্তন করা যাবে না।", "After saving, answers cannot be changed."), 13, true, Color.rgb(253, 224, 171)));
+        for (int i = 0; i < root.getChildCount(); i++) animateIn(root.getChildAt(i), Math.min(i * 55, 520));
     }
 
     private void showLockedScreen() {
@@ -399,13 +419,16 @@ public class MainActivity extends Activity {
         LinearLayout titles = new LinearLayout(this); titles.setOrientation(LinearLayout.VERTICAL); titles.setPadding(18, 0, 0, 0);
         titles.addView(text(t("মেইনটেন্যান্স সার্ভিস জরিপ", "Maintenance Service Survey"), compact() ? 17 : 20, true, Color.WHITE));
         titles.addView(text(t("সেলাই বিভাগের মতামত • নামবিহীন", "Sewing Department Opinion • Anonymous"), compact() ? 12 : 14, false, Color.rgb(224, 242, 254)));
-        top.addView(titles); widget.addView(top);
+        top.addView(titles); widget.addView(top); pulse(icon);
         LinearLayout stats = row();
         stats.addView(statBox(t("উত্তর", "Answered"), answered + "/10"));
         stats.addView(statBox(t("সম্পূর্ণ", "Complete"), pct + "%"));
         stats.addView(statBox(t("সময়", "Time"), t("২ মিনিট", "2 min")));
         widget.addView(stats);
         ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); bar.setMax(10); bar.setProgress(answered); widget.addView(bar);
+        TextView inspire = text(t("আপনার মতামতই উন্নতির শক্তি", "Your opinion is the power of improvement"), 14, true, Color.rgb(253, 224, 171));
+        inspire.setGravity(Gravity.CENTER);
+        widget.addView(inspire); pulse(inspire);
         if (!tiny()) widget.addView(text(t("আপনার মতামত মেইনটেন্যান্স সার্ভিস উন্নত করতে সাহায্য করবে।", "Your opinion will help improve maintenance service."), 12, false, Color.rgb(224, 242, 254)));
         root.addView(widget);
     }
@@ -494,7 +517,7 @@ public class MainActivity extends Activity {
                 b.setTextSize(compact() ? 13 : 15); b.setGravity(Gravity.CENTER); b.setPadding(8, compact() ? 10 : 14, 8, compact() ? 10 : 14);
                 LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1); bp.setMargins(3, 3, 3, 3); b.setLayoutParams(bp);
                 final String selectedLabel = label; final String selectedMeaning = bangla ? meaningsBn[j] : meaningsEn[j];
-                b.setOnClickListener(v -> { ratings[idx] = value; prefs.edit().putInt("rating_" + idx, value).apply(); for (Button x : buttons) styleOption(x, x == b); speakSelection(selectedLabel, selectedMeaning); });
+                b.setOnClickListener(v -> { ratings[idx] = value; prefs.edit().putInt("rating_" + idx, value).apply(); for (Button x : buttons) styleOption(x, x == b); pop(b); speakSelection(selectedLabel, selectedMeaning); });
                 orow.addView(b);
             }
             q.addView(orow);
@@ -562,7 +585,7 @@ public class MainActivity extends Activity {
         over.addView(text(t("সামগ্রিক সন্তুষ্টি", "Overall Satisfaction"), 23, true, Color.WHITE));
         over.addView(text(t("শেষে আপনার সামগ্রিক মূল্যায়ন দিন।", "Please give your overall rating."), 15, false, Color.WHITE));
         LinearLayout orow = row(); List<Button> obuttons = new ArrayList<>();
-        for (int n = 5; n >= 1; n--) { final int val = n; Button b = chip(String.valueOf(n), overall == val); obuttons.add(b); b.setOnClickListener(v -> { overall = val; for (Button x : obuttons) styleChip(x, x == b); speakSelection(String.valueOf(val), bangla ? "সামগ্রিক সন্তুষ্টি" : "Overall satisfaction"); }); orow.addView(b); }
+        for (int n = 5; n >= 1; n--) { final int val = n; Button b = chip(String.valueOf(n), overall == val); obuttons.add(b); b.setOnClickListener(v -> { overall = val; for (Button x : obuttons) styleChip(x, x == b); pop(b); speakSelection(String.valueOf(val), bangla ? "সামগ্রিক সন্তুষ্টি" : "Overall satisfaction"); }); orow.addView(b); }
         over.addView(orow); root.addView(over);
     }
 
