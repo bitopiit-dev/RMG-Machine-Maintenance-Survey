@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.9.8
+
+- Removed Night mode; only Day and Neon modes remain.
+- Added app share option with share icon, copyable download link, and QR code.
+
 ## v1.9.7
 
 - Added neon mode inspired by glowing navy reference cards.

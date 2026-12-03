@@ -1,6 +1,7 @@
 package com.bitopibd.rmgsurvey;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.animation.ValueAnimator;
 import android.animation.ObjectAnimator;
 import java.io.FileInputStream;
@@ -13,9 +14,12 @@ import android.media.ToneGenerator;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.Manifest;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -30,6 +34,7 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -51,6 +56,9 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/latest";
+    private static final int APP_QR_SIZE = 37;
+    private static final String APP_QR_PACKED = "/vDZK/wWEw9QbpcuOLt1gQXl26DMC67BDWkFB/qqqq/gGQ9nALdP9DJdg1zbSaO0SlIRQcpx/cjs5rdv4rHhW+vtGPqi2axn4PMmHdZIbSWWXBHU3mOORluU0xOvLcth2LRjWoYhaiEsLFa8kRxetw4i9rhJ1La92cvsCV0hjR92AioTfPqAeaXMV/rfICrwVyBjE7o4N4/d1bnotW6rMPupBFlXg8/vVT5LgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = true;
@@ -128,7 +136,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences("survey", MODE_PRIVATE);
         bangla = prefs.getBoolean("bangla", true);
-        themeMode = prefs.getString("theme_mode", prefs.getBoolean("day_mode", true) ? "day" : "night");
+        themeMode = prefs.getString("theme_mode", "day");
         applyThemeMode(themeMode);
         clockHandler.post(clockTick);
         initVoice();
@@ -243,14 +251,14 @@ public class MainActivity extends Activity {
     }
 
     private void applyThemeMode(String mode) {
-        themeMode = mode;
-        dayMode = "day".equals(mode);
-        neonMode = "neon".equals(mode);
+        themeMode = "neon".equals(mode) ? "neon" : "day";
+        dayMode = "day".equals(themeMode);
+        neonMode = "neon".equals(themeMode);
     }
 
     private void saveThemeMode(String mode) {
         applyThemeMode(mode);
-        prefs.edit().putString("theme_mode", mode).putBoolean("day_mode", dayMode).apply();
+        prefs.edit().putString("theme_mode", themeMode).putBoolean("day_mode", dayMode).apply();
     }
 
     private int neonPaletteColor() {
@@ -482,14 +490,20 @@ public class MainActivity extends Activity {
         LinearLayout themeSegmented = row(); themeSegmented.setGravity(Gravity.CENTER);
         themeSegmented.setBackground(neonMode ? gradient(Color.argb(42, 34, 211, 238), Color.argb(30, 168, 85, 247), 999) : (dayMode ? gradient(Color.argb(190, 255, 255, 255), Color.argb(130, 255, 255, 255), 999) : gradient(Color.argb(52, 255, 255, 255), Color.argb(26, 255, 255, 255), 999)));
         themeSegmented.setPadding(dp(4), dp(4), dp(4), dp(4));
-        themeSegmented.setLayoutParams(new LinearLayout.LayoutParams(dp(248), dp(40)));
+        themeSegmented.setLayoutParams(new LinearLayout.LayoutParams(dp(150), dp(40)));
         Button dayBtn = languageButton(t("☀ দিন", "☀ Day"), themeMode.equals("day"));
-        Button nightBtn = languageButton(t("🌙 রাত", "🌙 Night"), themeMode.equals("night"));
-        Button neonBtn = languageButton("✦ Neon", themeMode.equals("neon"));
+        Button neonBtn = languageButton(t("✦ নিয়ন", "✦ Neon"), themeMode.equals("neon"));
         dayBtn.setOnClickListener(v -> { saveThemeMode("day"); refreshHeaderScreen(); });
-        nightBtn.setOnClickListener(v -> { saveThemeMode("night"); refreshHeaderScreen(); });
         neonBtn.setOnClickListener(v -> { saveThemeMode("neon"); refreshHeaderScreen(); });
-        themeSegmented.addView(dayBtn); themeSegmented.addView(nightBtn); themeSegmented.addView(neonBtn); themeBar.addView(themeSegmented);
+        themeSegmented.addView(dayBtn); themeSegmented.addView(neonBtn); themeBar.addView(themeSegmented);
+        LinearLayout shareBtn = row(); shareBtn.setGravity(Gravity.CENTER); shareBtn.setContentDescription(t("অ্যাপ শেয়ার করুন", "Share app"));
+        shareBtn.setBackground(neonMode ? gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), 999) : gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999));
+        shareBtn.setPadding(dp(10), dp(8), dp(12), dp(8));
+        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(dp(92), dp(40)); shareParams.setMargins(dp(8), 0, 0, 0); shareBtn.setLayoutParams(shareParams);
+        ShareIconView shareIcon = new ShareIconView(this); shareIcon.setLayoutParams(new LinearLayout.LayoutParams(dp(20), dp(20))); shareBtn.addView(shareIcon);
+        TextView shareText = text(t("শেয়ার", "Share"), 12, true, Color.WHITE); shareText.setPadding(dp(5), 0, 0, 0); shareBtn.addView(shareText);
+        shareBtn.setOnClickListener(v -> showShareDialog());
+        themeBar.addView(shareBtn);
         hero.addView(themeBar);
         LinearLayout titleRow = row(); titleRow.setGravity(Gravity.CENTER_VERTICAL);
         KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) (((step >= 1 && step <= 10) ? 44 : (compact() ? 54 : 66)) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
@@ -499,6 +513,71 @@ public class MainActivity extends Activity {
         titleRow.addView(titleCol); hero.addView(titleRow);
         hero.addView(text(subtitle, compact() ? 13 : 15, true, Color.rgb(255, 237, 213)));
         root.addView(hero);
+    }
+
+    private void showShareDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(16), dp(20), dp(8));
+        box.addView(text(t("অ্যাপ শেয়ার করুন", "Share the app"), 20, true, Color.rgb(15, 23, 42)));
+        box.addView(text(t("QR কোড স্ক্যান করে অ্যাপ ডাউনলোড করা যাবে।", "Scan the QR code to download the app."), 14, false, Color.rgb(51, 65, 85)));
+        ImageView qr = new ImageView(this);
+        qr.setImageBitmap(appQrBitmap());
+        qr.setContentDescription(t("অ্যাপ ডাউনলোডের QR কোড", "App download QR code"));
+        LinearLayout.LayoutParams qrParams = new LinearLayout.LayoutParams(dp(230), dp(230));
+        qrParams.gravity = Gravity.CENTER_HORIZONTAL;
+        qrParams.setMargins(0, dp(8), 0, dp(8));
+        qr.setLayoutParams(qrParams);
+        box.addView(qr);
+        TextView link = text(APP_SHARE_URL, 12, false, Color.rgb(3, 105, 161));
+        link.setGravity(Gravity.CENTER);
+        box.addView(link);
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(box).create();
+        Button share = primaryButton(t("শেয়ার করুন", "Share"));
+        share.setOnClickListener(v -> { dialog.dismiss(); shareApp(); });
+        box.addView(share);
+        Button copy = secondaryButton(t("লিংক কপি করুন", "Copy link"));
+        copy.setOnClickListener(v -> copyAppLink());
+        box.addView(copy);
+        Button close = secondaryButton(t("বন্ধ করুন", "Close"));
+        close.setOnClickListener(v -> dialog.dismiss());
+        box.addView(close);
+        dialog.show();
+    }
+
+    private void shareApp() {
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_SUBJECT, "BGL RMG Survey");
+        intent.putExtra(Intent.EXTRA_TEXT, t("BGL RMG Survey অ্যাপ ডাউনলোড করুন: ", "Download the BGL RMG Survey app: ") + APP_SHARE_URL);
+        startActivity(Intent.createChooser(intent, t("অ্যাপ শেয়ার করুন", "Share app")));
+    }
+
+    private void copyAppLink() {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("BGL RMG Survey", APP_SHARE_URL));
+        Toast.makeText(this, t("লিংক কপি হয়েছে", "Link copied"), Toast.LENGTH_SHORT).show();
+    }
+
+    private Bitmap appQrBitmap() {
+        byte[] packed = Base64.decode(APP_QR_PACKED, Base64.DEFAULT);
+        int quiet = 4;
+        int scale = 12;
+        int pixels = (APP_QR_SIZE + quiet * 2) * scale;
+        Bitmap bitmap = Bitmap.createBitmap(pixels, pixels, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Paint paint = new Paint();
+        paint.setColor(Color.WHITE);
+        canvas.drawRect(0, 0, pixels, pixels, paint);
+        paint.setColor(Color.BLACK);
+        for (int y = 0; y < APP_QR_SIZE; y++) {
+            for (int x = 0; x < APP_QR_SIZE; x++) {
+                int bit = y * APP_QR_SIZE + x;
+                boolean dark = ((packed[bit / 8] >> (7 - (bit % 8))) & 1) == 1;
+                if (dark) canvas.drawRect((x + quiet) * scale, (y + quiet) * scale, (x + quiet + 1) * scale, (y + quiet + 1) * scale, paint);
+            }
+        }
+        return bitmap;
     }
 
     private void showStep() {
@@ -932,6 +1011,25 @@ public class MainActivity extends Activity {
     private Button secondaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 14 : 16); if (neonMode) { b.setTextColor(Color.rgb(241, 245, 249)); GradientDrawable g = gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 999); g.setStroke(2, Color.rgb(168, 85, 247)); b.setBackground(g); } else if (dayMode) { b.setTextColor(Color.rgb(30, 41, 59)); GradientDrawable g = gradient(Color.rgb(255, 255, 255), Color.rgb(237, 233, 255), 999); g.setStroke(2, Color.rgb(167, 139, 250)); b.setBackground(g); } else { b.setTextColor(Color.rgb(221, 214, 254)); b.setBackground(gradient(Color.rgb(30, 41, 59), Color.rgb(15, 23, 42), 999)); } b.setPadding(14, compact() ? 11 : 16, 14, compact() ? 11 : 16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 3, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
     private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(themedTextColor(color)); t.setPadding(0, compact() ? 5 : 8, 0, compact() ? 4 : 6); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
     private EditText input(String hint) { EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(dayMode ? Color.rgb(100, 116, 139) : Color.rgb(148, 163, 184)); e.setTextColor(dayMode ? Color.rgb(15, 23, 42) : Color.WHITE); e.setTextSize(compact() ? 15 : 16); e.setPadding(18, compact() ? 12 : 18, 18, compact() ? 12 : 18); GradientDrawable g = neonMode ? gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 18) : (dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(239, 246, 255), 18) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 18)); if (dayMode) g.setStroke(2, Color.rgb(147, 197, 253)); else if (neonMode) g.setStroke(2, Color.rgb(56, 189, 248)); e.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); e.setLayoutParams(p); return e; }
+
+    public static class ShareIconView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        public ShareIconView(Context context) { super(context); setContentDescription("Share"); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth(); float h = getHeight();
+            float leftX = w * 0.24f; float leftY = h * 0.50f;
+            float topX = w * 0.76f; float topY = h * 0.22f;
+            float bottomX = w * 0.76f; float bottomY = h * 0.78f;
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(Math.max(2f, w * 0.09f)); paint.setStrokeCap(Paint.Cap.ROUND); paint.setColor(Color.WHITE);
+            canvas.drawLine(leftX, leftY, topX, topY, paint);
+            canvas.drawLine(leftX, leftY, bottomX, bottomY, paint);
+            paint.setStyle(Paint.Style.FILL);
+            canvas.drawCircle(leftX, leftY, w * 0.13f, paint);
+            canvas.drawCircle(topX, topY, w * 0.13f, paint);
+            canvas.drawCircle(bottomX, bottomY, w * 0.13f, paint);
+        }
+    }
 
     public static class KodaAvatarView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
