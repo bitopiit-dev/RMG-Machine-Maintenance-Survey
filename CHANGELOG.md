@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.2
+
+- Locked voice playback to Bangla or English only on every device.
+
 ## v2.0.1
 
 - Changed the share QR code and link to start the APK download directly.

@@ -59,9 +59,9 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.0.1/RMG-Machine-Maintenance-Survey-v2.0.1.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.0.2/RMG-Machine-Maintenance-Survey-v2.0.2.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1nqGGWl2684fnFC7BZ1kcfxB/qqqqqq/gHLBH+PAL4k2+E6vkKfquNClR/P5igd9WuaOA+00yM2UHkRuW9PUdK4CcmaKjyDXH9wofToUpEX/9Wp7eY64qquWDiY1sW68I19NjsPlb8PemnKU5guw9WjMOHy/wrv08v30fQ0fwkQurjmpxivZEyrH67FM/f8/Vr+8BEnMdQIOnu3LHDT6q3wKBQIg23byWGuxkMKykaMM1IcDFYbSrzzU+GmYK2unXWCiW8MLndVUjZqbvQxnLxqcLw+K7EbKJ8hvabhUaFTSTLibOvnHf+AfKEVwkY/jVaqBKpwVELHmNE7rxo+ce/11nD4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1r6GGWl2664fnFC7BcvkcfxB/qqqqqq/gFWRH+PAL4we+E6vkC/+uNClR3pXigd9WuqHA+00yIuVnkRuW5MYNK4CcmaKjyDXH8wofToUpF3/9Wp6+Za4qquWDi01sW68I17tjsPlb8L+3HKU5go4x2jMOHy/lJv08v30fw0fwkQuuBmpxivZGO7H67FM+FU/Vr+8RobMdQIOLnTLHCz62XCKBQIgBvbyWGuxrsKykaMM4KcDFYbSqQzU+GmYInOnXWCiW8MLndVUjprZvQxnLxqPLw+K7EbKp8hvabhNqFTSTLidyvnHf+AVxEVwkY/jL6qBKpwXUbHmNE7qVg+ce/11UH4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -169,19 +169,25 @@ public class MainActivity extends Activity {
 
     private void configureFemaleVoice() {
         if (tts == null) return;
-        Locale locale = bangla ? new Locale("bn", "BD") : Locale.US;
-        int result = tts.setLanguage(locale);
-        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.US);
+        Locale[] candidates = bangla ? new Locale[]{new Locale("bn", "BD"), new Locale("bn"), Locale.US, Locale.ENGLISH} : new Locale[]{Locale.US, Locale.ENGLISH};
+        Locale chosenLocale = Locale.US;
+        for (Locale candidate : candidates) {
+            int result = tts.setLanguage(candidate);
+            if (result >= TextToSpeech.LANG_AVAILABLE) { chosenLocale = candidate; break; }
+        }
         try {
             Voice chosen = null;
+            Voice firstSameLanguage = null;
             for (Voice voice : tts.getVoices()) {
+                Locale voiceLocale = voice.getLocale();
+                if (voiceLocale == null || !voiceLocale.getLanguage().equals(chosenLocale.getLanguage())) continue;
+                if (firstSameLanguage == null) firstSameLanguage = voice;
                 String name = voice.getName() == null ? "" : voice.getName().toLowerCase(Locale.US);
                 String features = voice.getFeatures() == null ? "" : voice.getFeatures().toString().toLowerCase(Locale.US);
-                boolean sameLang = voice.getLocale() != null && voice.getLocale().getLanguage().equals(locale.getLanguage());
                 boolean female = name.contains("female") || name.contains("woman") || features.contains("female");
-                if (sameLang && female) { chosen = voice; break; }
-                if (chosen == null && female) chosen = voice;
+                if (female) { chosen = voice; break; }
             }
+            if (chosen == null) chosen = firstSameLanguage;
             if (chosen != null) tts.setVoice(chosen);
         } catch (Exception ignored) {}
         tts.setPitch(1.12f);
