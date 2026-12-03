@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.0
+
+- Added an expanded admin interface with dashboard graph, device install count, dated results, question/title/design controls, monitor access, password change, and weekly CSV/PDF reports.
+
 ## v2.0.2
 
 - Locked voice playback to Bangla or English only on every device.

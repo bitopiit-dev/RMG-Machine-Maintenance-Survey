@@ -4,7 +4,7 @@ Android survey app for anonymous Maintenance Department service evaluation by th
 
 ## Current version
 
-- Version: 2.0.2
+- Version: 2.1.0
 - Package: `com.bitopibd.rmgsurvey.bgl`
 - Platform: Android
 

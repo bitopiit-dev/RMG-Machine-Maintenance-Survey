@@ -28,6 +28,11 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.pdf.PdfDocument;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.content.ContentValues;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -52,16 +57,26 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.UUID;
+import java.security.MessageDigest;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import java.io.OutputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.0.2/RMG-Machine-Maintenance-Survey-v2.0.2.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.0/RMG-Machine-Maintenance-Survey-v2.1.0.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1r6GGWl2664fnFC7BcvkcfxB/qqqqqq/gFWRH+PAL4we+E6vkC/+uNClR3pXigd9WuqHA+00yIuVnkRuW5MYNK4CcmaKjyDXH8wofToUpF3/9Wp6+Za4qquWDi01sW68I17tjsPlb8L+3HKU5go4x2jMOHy/lJv08v30fw0fwkQuuBmpxivZGO7H67FM+FU/Vr+8RobMdQIOLnTLHCz62XCKBQIgBvbyWGuxrsKykaMM4KcDFYbSqQzU+GmYInOnXWCiW8MLndVUjprZvQxnLxqPLw+K7EbKp8hvabhNqFTSTLidyvnHf+AVxEVwkY/jL6qBKpwXUbHmNE7qVg+ce/11UH4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1r6GGWl2664fnFC7BRKkcfxB/qqqqqq/gHpBH+PAL4YG+E6vkYt6uNClRzrrigd9WuUIA+00yAyFHkRuW7CUtK4CciYKjyDWH/QofToUpFH/9Wp6eYy4qquWDi41sW68I1ltjsPlb8HuvHKU5gqo1mjMOHy/kBv08v30Qf0fwkQuvImpxivZHb7H67FM/Uk/Vr+8JPHMdQIOu+3LHCb66HBKBQIgI/byWGuxioKykaMM1OcDFYbStSzU+GmYIWOnXWCiXU8LndVUjZrfvQxnLpqvLw+K7EbEZ8hvabhzKFTSTLiNqvnHf+AXqEVwkY/kZ6qBKpwUKbHmNE7qVw+ce/11EP4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -103,7 +118,13 @@ public class MainActivity extends Activity {
         "Preventive maintenance not done on time", "Machine setting/adjustment problem", "Spare parts/tools shortage or delay", "No priority during urgent cases",
         "Safety/machine safety problem", "Communication/coordination problem", "Maintenance work quality is not satisfactory", "No significant problem"
     };
-    private final int[] ratings = new int[10];
+    private int[] ratings = new int[10];
+    private String adminRole = "admin";
+    private int centralInstallCount = -1;
+    private int centralResponseCount = -1;
+    private boolean adminDataLoaded = false;
+    private String adminDataStatus = "";
+    private final ArrayList<String> centralRowsCache = new ArrayList<>();
     private final boolean[] problemSelected = new boolean[12];
     private int overall = 0;
     private int step = 0;
@@ -142,6 +163,8 @@ public class MainActivity extends Activity {
         applyThemeMode(themeMode);
         clockHandler.post(clockTick);
         initVoice();
+        registerDeviceInstall();
+        fetchSurveyConfig();
         showSurvey();
     }
 
@@ -284,7 +307,7 @@ public class MainActivity extends Activity {
 
     private GradientDrawable neonCardBackground() {
         GradientDrawable g = gradient(Color.rgb(3, 8, 20), Color.rgb(6, 17, 34), Color.rgb(9, 25, 47), 22);
-        g.setStroke(2, Color.argb(205, 34, 211, 238));
+        g.setStroke(2, Color.argb(205, Color.red(accent1()), Color.green(accent1()), Color.blue(accent1())));
         return g;
     }
 
@@ -312,7 +335,74 @@ public class MainActivity extends Activity {
     }
 
     private String t(String bn, String en) { return bangla ? bn : en; }
-    private String[] questions() { return bangla ? questionsBn : questionsEn; }
+    private String[] questions() {
+        ArrayList<String[]> pairs = loadQuestionPairs();
+        String[] out = new String[pairs.size()];
+        for (int i = 0; i < pairs.size(); i++) out[i] = bangla ? pairs.get(i)[0] : pairs.get(i)[1];
+        return out;
+    }
+    private int questionCount() { return loadQuestionPairs().size(); }
+    private void ensureRatingsSize() {
+        int count = Math.max(1, questionCount());
+        if (ratings.length == count) return;
+        int[] next = new int[count];
+        Arrays.fill(next, -1);
+        System.arraycopy(ratings, 0, next, 0, Math.min(ratings.length, count));
+        ratings = next;
+    }
+    private ArrayList<String[]> defaultQuestionPairs() {
+        ArrayList<String[]> pairs = new ArrayList<>();
+        for (int i = 0; i < questionsBn.length; i++) pairs.add(new String[]{questionsBn[i], questionsEn[i]});
+        return pairs;
+    }
+    private ArrayList<String[]> loadQuestionPairs() {
+        try {
+            String saved = prefs.getString("custom_questions_json", "");
+            if (!saved.isEmpty()) {
+                JSONArray arr = new JSONArray(saved);
+                ArrayList<String[]> pairs = new ArrayList<>();
+                for (int i = 0; i < arr.length(); i++) {
+                    JSONObject o = arr.optJSONObject(i);
+                    if (o == null) continue;
+                    String bn = o.optString("bn", "").trim();
+                    String en = o.optString("en", "").trim();
+                    if (bn.isEmpty() && en.isEmpty()) continue;
+                    if (bn.isEmpty()) bn = en;
+                    if (en.isEmpty()) en = bn;
+                    pairs.add(new String[]{bn, en});
+                }
+                if (!pairs.isEmpty()) return pairs;
+            }
+        } catch (Exception ignored) { }
+        return defaultQuestionPairs();
+    }
+    private void saveQuestionPairs(ArrayList<String[]> pairs) {
+        ArrayList<String[]> cleanPairs = new ArrayList<>();
+        for (String[] pair : pairs) {
+            String bn = pair[0] == null ? "" : pair[0].trim();
+            String en = pair[1] == null ? "" : pair[1].trim();
+            if (bn.isEmpty() && en.isEmpty()) continue;
+            if (bn.isEmpty()) bn = en;
+            if (en.isEmpty()) en = bn;
+            cleanPairs.add(new String[]{bn, en});
+            if (cleanPairs.size() >= 30) break;
+        }
+        if (cleanPairs.isEmpty()) cleanPairs = defaultQuestionPairs();
+        try {
+            JSONArray arr = new JSONArray();
+            for (String[] pair : cleanPairs) { JSONObject o = new JSONObject(); o.put("bn", pair[0]); o.put("en", pair[1]); arr.put(o); }
+            prefs.edit().putString("custom_questions_json", arr.toString()).apply();
+        } catch (Exception ignored) { }
+        ensureRatingsSize();
+        Arrays.fill(ratings, -1);
+        pushSurveyConfig(true);
+    }
+    private String surveyTitle() { return bangla ? prefs.getString("custom_title_bn", "অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ") : prefs.getString("custom_title_en", "Internal Customer Satisfaction Survey"); }
+    private String surveyHeadline() { return bangla ? prefs.getString("custom_headline_bn", "সব প্রশ্ন এক পেজে • স্ক্রল করে উত্তর দিন • শেষে সেভ করলে লক হবে") : prefs.getString("custom_headline_en", "All questions on one page • Scroll to answer • Final save locks the survey"); }
+    private int designPreset() { return prefs.getInt("design_preset", 0); }
+    private int accent1() { int p = designPreset(); return p == 1 ? Color.rgb(37, 99, 235) : (p == 2 ? Color.rgb(34, 197, 94) : (p == 3 ? Color.rgb(168, 85, 247) : Color.rgb(34, 211, 238))); }
+    private int accent2() { int p = designPreset(); return p == 1 ? Color.rgb(14, 165, 233) : (p == 2 ? Color.rgb(45, 212, 191) : (p == 3 ? Color.rgb(236, 72, 153) : Color.rgb(168, 85, 247))); }
+    private int accent3() { int p = designPreset(); return p == 1 ? Color.rgb(30, 64, 175) : (p == 2 ? Color.rgb(16, 185, 129) : (p == 3 ? Color.rgb(249, 115, 22) : Color.rgb(236, 72, 153))); }
     private String[] problems() { return bangla ? problemsBn : problemsEn; }
     private String periodLabel() { return periodKey.equals("JAN_JUN") ? t("জানুয়ারি-জুন", "January-June") : t("জুলাই-ডিসেম্বর", "July-December"); }
 
@@ -405,6 +495,7 @@ public class MainActivity extends Activity {
 
     private void showSurvey() {
         step = 0; overall = 0; yearText = ""; unitText = ""; bestText = ""; improveText = ""; suggestionText = ""; periodKey = "JAN_JUN";
+        ensureRatingsSize();
         for (int i = 0; i < ratings.length; i++) ratings[i] = -1;
         for (int i = 0; i < problemSelected.length; i++) problemSelected[i] = false;
         showStep();
@@ -484,7 +575,7 @@ public class MainActivity extends Activity {
         LinearLayout titleRow = row(); titleRow.setGravity(Gravity.CENTER_VERTICAL);
         KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) (((step >= 1 && step <= 10) ? 44 : (compact() ? 54 : 66)) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
         LinearLayout titleCol = new LinearLayout(this); titleCol.setOrientation(LinearLayout.VERTICAL); titleCol.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        titleCol.addView(text(t("অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ", "Internal Customer Satisfaction Survey"), tiny() ? 19 : (compact() ? 22 : 27), true, dayMode ? Color.rgb(18, 53, 91) : Color.WHITE));
+        titleCol.addView(text(surveyTitle(), tiny() ? 19 : (compact() ? 22 : 27), true, dayMode ? Color.rgb(18, 53, 91) : Color.WHITE));
         titleCol.addView(text("⌁ " + t("আজকের তারিখ: ", "Today: ") + presentDate(), compact() ? 12 : 14, true, Color.rgb(103, 232, 249)));
         titleRow.addView(titleCol); hero.addView(titleRow);
         TextView subtitleView = text(subtitle, compact() ? 13 : 15, true, Color.rgb(207, 250, 254));
@@ -563,10 +654,10 @@ public class MainActivity extends Activity {
         stopVoice();
         if (prefs.getBoolean("survey_locked", false)) { showLockedScreen(); return; }
         LinearLayout root = screenRoot();
-        addHeader(root, t("সব প্রশ্ন এক পেজে • স্ক্রল করে উত্তর দিন • শেষে সেভ করলে লক হবে", "All questions on one page • Scroll to answer • Final save locks the survey"));
+        addHeader(root, surveyHeadline());
         addSurveyWidget(root);
         showInfoStep(root);
-        for (int i = 0; i < 10; i++) showQuestionStep(root, i);
+        for (int i = 0; i < questions().length; i++) showQuestionStep(root, i);
         showProblemStep(root);
         showCommentStep(root);
         showOverallStep(root);
@@ -594,8 +685,10 @@ public class MainActivity extends Activity {
     }
 
     private void addSurveyWidget(LinearLayout root) {
+        ensureRatingsSize();
+        int totalQuestions = Math.max(1, questionCount());
         int answered = 0; for (int r : ratings) if (r != -1) answered++;
-        int pct = answered * 10;
+        int pct = Math.round(answered * 100f / totalQuestions);
         LinearLayout widget = card(Color.rgb(8, 47, 73), Color.rgb(14, 116, 144), Color.rgb(124, 58, 237));
         LinearLayout top = row(); top.setGravity(Gravity.CENTER_VERTICAL);
         TextView icon = text("✓", compact() ? 24 : 30, true, Color.rgb(103, 232, 249)); GradientDrawable iconBg = gradient(Color.rgb(5, 20, 38), Color.rgb(8, 47, 73), 999); iconBg.setStroke(3, Color.rgb(34, 211, 238)); icon.setBackground(iconBg); icon.setGravity(Gravity.CENTER); icon.setPadding(compact() ? 16 : 22, 8, compact() ? 16 : 22, 8); top.addView(icon);
@@ -604,8 +697,8 @@ public class MainActivity extends Activity {
         titles.addView(text(t("সেলাই বিভাগের মতামত • নামবিহীন", "Sewing Department Opinion • Anonymous"), compact() ? 12 : 14, false, Color.rgb(224, 242, 254)));
         top.addView(titles); widget.addView(top); pulse(icon);
         LinearLayout stats = row();
-        answeredStat = circularStat(t("উত্তর", "Answered"), answered + "/10", answered / 10f); stats.addView(answeredStat);
-        completeStat = circularStat(t("সম্পূর্ণ", "Complete"), pct + "%", answered / 10f); stats.addView(completeStat);
+        answeredStat = circularStat(t("উত্তর", "Answered"), answered + "/" + totalQuestions, answered / (float) totalQuestions); stats.addView(answeredStat);
+        completeStat = circularStat(t("সম্পূর্ণ", "Complete"), pct + "%", answered / (float) totalQuestions); stats.addView(completeStat);
         stats.addView(circularStat(t("সময়", "Time"), t("২ মিনিট", "2 min"), 1f));
         widget.addView(stats);
         View divider = new View(this); divider.setBackground(gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), 999)); LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(-1, dp(2)); dividerParams.setMargins(0, dp(6), 0, dp(4)); divider.setLayoutParams(dividerParams); widget.addView(divider);
@@ -631,9 +724,11 @@ public class MainActivity extends Activity {
     }
 
     private void updateSurveyProgress() {
+        ensureRatingsSize();
+        int totalQuestions = Math.max(1, questionCount());
         int answered = 0; for (int r : ratings) if (r != -1) answered++;
-        if (answeredStat != null) answeredStat.setStat(answered + "/10", answered / 10f);
-        if (completeStat != null) completeStat.setStat((answered * 10) + "%", answered / 10f);
+        if (answeredStat != null) answeredStat.setStat(answered + "/" + totalQuestions, answered / (float) totalQuestions);
+        if (completeStat != null) completeStat.setStat(Math.round(answered * 100f / totalQuestions) + "%", answered / (float) totalQuestions);
     }
 
     private void addClockWidget(LinearLayout root) {
@@ -684,7 +779,7 @@ public class MainActivity extends Activity {
 
     private void showQuestionStep(LinearLayout root, int idx) {
         LinearLayout q = darkCard();
-        TextView badge = text(t("প্রশ্ন ", "Question ") + (idx + 1) + "/10", 14, true, Color.WHITE); badge.setBackground(dayMode ? gradient(Color.rgb(18, 53, 91), Color.rgb(37, 99, 235), 999) : gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999)); badge.setGravity(Gravity.CENTER); badge.setPadding(18, 10, 18, 10); if (dayMode) badge.setTextColor(Color.WHITE); q.addView(badge);
+        TextView badge = text(t("প্রশ্ন ", "Question ") + (idx + 1) + "/" + questionCount(), 14, true, Color.WHITE); badge.setBackground(dayMode ? gradient(Color.rgb(18, 53, 91), Color.rgb(37, 99, 235), 999) : gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999)); badge.setGravity(Gravity.CENTER); badge.setPadding(18, 10, 18, 10); if (dayMode) badge.setTextColor(Color.WHITE); q.addView(badge);
         q.setMinimumHeight(0);
         TextView qText = text(questions()[idx], tiny() ? 18 : (compact() ? 20 : 23), true, Color.WHITE);
         qText.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
@@ -812,6 +907,7 @@ public class MainActivity extends Activity {
         if (bestInput != null) bestText = bestInput.getText().toString();
         if (improveInput != null) improveText = improveInput.getText().toString();
         if (suggestionInput != null) suggestionText = suggestionInput.getText().toString();
+        ensureRatingsSize();
         int total = 0, max = 0; StringBuilder scores = new StringBuilder();
         for (int r : ratings) { if (r == -1) { Toast.makeText(this, t("সব প্রশ্নে মূল্যায়ন দিন", "Please rate all questions"), Toast.LENGTH_SHORT).show(); return; } scores.append(r == 0 ? "N/A" : r).append(";"); if (r > 0) { total += r; max += 5; } }
         if (overall == 0) { Toast.makeText(this, t("সামগ্রিক সন্তুষ্টি নির্বাচন করুন", "Please select overall satisfaction"), Toast.LENGTH_SHORT).show(); return; }
@@ -827,32 +923,53 @@ public class MainActivity extends Activity {
 
     private void showAdminLogin() {
         stopVoice();
+        headerScreen = "admin";
         LinearLayout root = screenRoot();
         LinearLayout hero = card(Color.rgb(69, 26, 3), Color.rgb(180, 83, 9), Color.rgb(124, 58, 237));
         hero.addView(text("BGL ADMIN", 15, true, Color.rgb(253, 224, 171)));
-        hero.addView(text(t("অ্যাডমিন প্যানেল", "Admin Panel"), 30, true, Color.WHITE));
-        hero.addView(text(t("জরিপ অংশগ্রহণ ও রিপোর্ট দেখুন", "View survey participation and reports"), 15, false, Color.WHITE));
+        hero.addView(text(t("অ্যাডমিন ইন্টারফেস", "Admin Interface"), 30, true, Color.WHITE));
+        hero.addView(text(t("ড্যাশবোর্ড, ফলাফল, প্রশ্ন ও রিপোর্ট পরিচালনা করুন", "Manage dashboard, results, questions and reports"), 15, false, Color.WHITE));
         root.addView(hero);
         LinearLayout login = darkCard();
-        login.addView(text(t("অ্যাডমিন লগইন", "Admin Login"), 22, true, Color.WHITE));
-        login.addView(text(t("ডিফল্ট PIN: 1234", "Default PIN: 1234"), 14, false, Color.rgb(253, 224, 171)));
-        EditText pin = input(t("অ্যাডমিন PIN দিন", "Enter admin PIN")); pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD); login.addView(pin);
+        login.addView(text(t("অ্যাডমিন / মনিটর লগইন", "Admin / Monitor Login"), 22, true, Color.WHITE));
+        login.addView(text(t("অ্যাডমিন পাসওয়ার্ড অথবা মনিটর কোড দিন", "Enter admin password or monitor code"), 14, false, Color.rgb(253, 224, 171)));
+        EditText pin = input(t("পাসওয়ার্ড / কোড দিন", "Enter password / code")); pin.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); login.addView(pin);
         root.addView(login);
         root.addView(spacer());
-        Button enter = primaryButton(t("অ্যাডমিন প্যানেলে ঢুকুন", "Enter Admin Panel"));
+        Button enter = primaryButton(t("ড্যাশবোর্ডে ঢুকুন", "Enter Dashboard"));
         enter.setOnClickListener(v -> {
-            String saved = prefs.getString("admin_pin", "1234");
-            if (pin.getText().toString().trim().equals(saved)) showAdminPanel(); else Toast.makeText(this, t("ভুল PIN", "Wrong PIN"), Toast.LENGTH_SHORT).show();
+            String value = pin.getText().toString().trim();
+            if (adminPasswordMatches(value)) { adminRole = "admin"; showAdminPanel(); }
+            else if (monitorPasswordMatches(value)) { adminRole = "monitor"; showAdminPanel(); }
+            else Toast.makeText(this, t("ভুল পাসওয়ার্ড / কোড", "Wrong password / code"), Toast.LENGTH_SHORT).show();
         });
         root.addView(enter);
         Button back = secondaryButton(t("জরিপে ফিরুন", "Back to Survey")); back.setOnClickListener(v -> showStep()); root.addView(back);
+    }
+
+    private String hashPassword(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(("BGL_RMG_SURVEY:" + value).getBytes(StandardCharsets.UTF_8));
+            StringBuilder out = new StringBuilder();
+            for (byte b : hash) out.append(String.format(Locale.US, "%02x", b));
+            return out.toString();
+        } catch (Exception e) { return value; }
+    }
+    private boolean adminPasswordMatches(String value) {
+        String savedHash = prefs.getString("admin_password_hash", "");
+        if (!savedHash.isEmpty()) return savedHash.equals(hashPassword(value));
+        return value.equals(prefs.getString("admin_pin", "1234"));
+    }
+    private boolean monitorPasswordMatches(String value) {
+        return prefs.getBoolean("monitor_enabled", false) && prefs.getString("monitor_password_hash", "").equals(hashPassword(value));
     }
 
     private void unlockSurveyForAdmin() {
         SharedPreferences.Editor editor = prefs.edit();
         editor.putBoolean("survey_locked", false);
         editor.remove("survey_locked_at");
-        for (int i = 0; i < 10; i++) editor.remove("rating_" + i);
+        for (int i = 0; i < 60; i++) editor.remove("rating_" + i);
         editor.apply();
         Toast.makeText(this, t("সার্ভে আনলক হয়েছে", "Survey unlocked"), Toast.LENGTH_SHORT).show();
         showSurvey();
@@ -860,57 +977,434 @@ public class MainActivity extends Activity {
 
     private void showAdminPanel() {
         stopVoice();
+        headerScreen = "admin";
+        if (!adminDataLoaded) loadAdminCentralData();
+        checkWeeklyReportDue();
         LinearLayout root = screenRoot();
-        String rows = prefs.getString("rows", "");
-        String[] lines = rows.isEmpty() ? new String[0] : rows.trim().split("\n");
+        boolean isAdmin = "admin".equals(adminRole);
+        ArrayList<String> displayRows = displayRows();
         int total = 0, max = 0, today = 0;
         String todayText = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date());
-        for (String line : lines) {
+        for (String line : displayRows) {
             String[] p = line.split(",", -1);
             if (p.length > 6) { total += safeInt(p[5]); max += safeInt(p[6]); }
             if (p.length > 0 && p[0].startsWith(todayText)) today++;
         }
         int pct = max == 0 ? 0 : Math.round(total * 100f / max);
-        LinearLayout hero = card(Color.rgb(69, 26, 3), Color.rgb(180, 83, 9), Color.rgb(124, 58, 237));
-        hero.addView(text("BGL ADMIN DASHBOARD", 14, true, Color.rgb(253, 224, 171)));
-        hero.addView(text(t("জরিপ অংশগ্রহণ রিপোর্ট", "Survey Participation Report"), 27, true, Color.WHITE));
-        hero.addView(text(t("অংশগ্রহণকারীর সংখ্যা, তারিখ ও সময়", "Participant count, date and time"), 15, false, Color.WHITE));
-        root.addView(hero);
-        LinearLayout stats = row();
-        stats.addView(statBox(t("মোট অংশগ্রহণ", "Total"), String.valueOf(lines.length)));
-        stats.addView(statBox(t("আজকে", "Today"), String.valueOf(today)));
-        stats.addView(statBox(t("সন্তুষ্টি", "Satisfaction"), pct + "%"));
-        root.addView(stats);
-        Button unlock = primaryButton(t("🔓 সার্ভে আনলক / নতুন সার্ভে", "🔓 Unlock Survey / New Survey")); unlock.setOnClickListener(v -> unlockSurveyForAdmin()); root.addView(unlock);
-        LinearLayout central = darkCard();
-        central.addView(text(t("Central Submit সেটিংস", "Central Submit Settings"), 20, true, Color.WHITE));
         String pending = prefs.getString("pending_rows", "");
         int pendingCount = pending.isEmpty() ? 0 : pending.trim().split("\n").length;
-        central.addView(text(t("Pending sync: ", "Pending sync: ") + pendingCount, 15, true, Color.rgb(253, 224, 171)));
-        EditText supaUrl = input("Firebase Realtime Database URL"); supaUrl.setText(prefs.getString("supabase_url", DEFAULT_RTDB_URL)); central.addView(supaUrl);
-        EditText supaKey = input("Firebase key (optional)"); supaKey.setText(prefs.getString("supabase_key", "")); central.addView(supaKey);
-        EditText supaTable = input("Table name"); supaTable.setText(prefs.getString("supabase_table", "survey_responses")); central.addView(supaTable);
-        Button saveCentral = primaryButton(t("Central সেটিংস সেভ করুন", "Save Central Settings"));
-        saveCentral.setOnClickListener(v -> { prefs.edit().putString("supabase_url", supaUrl.getText().toString().trim()).putString("supabase_key", supaKey.getText().toString().trim()).putString("supabase_table", supaTable.getText().toString().trim().isEmpty() ? "survey_responses" : supaTable.getText().toString().trim()).apply(); Toast.makeText(this, t("সেটিংস সেভ হয়েছে", "Settings saved"), Toast.LENGTH_SHORT).show(); });
-        central.addView(saveCentral);
-        Button syncNow = secondaryButton(t("Pending sync করুন", "Sync Pending")); syncNow.setOnClickListener(v -> syncPendingCentral(true)); central.addView(syncNow);
-        root.addView(central);
+        LinearLayout hero = card(Color.rgb(69, 26, 3), Color.rgb(180, 83, 9), Color.rgb(124, 58, 237));
+        hero.addView(text(isAdmin ? "BGL ADMIN DASHBOARD" : "BGL MONITOR DASHBOARD", 14, true, Color.rgb(253, 224, 171)));
+        hero.addView(text(t("জরিপ ড্যাশবোর্ড", "Survey Dashboard"), 27, true, Color.WHITE));
+        hero.addView(text(isAdmin ? t("ইনস্টল, সম্পূর্ণ জরিপ, ফলাফল ও গ্রাফ", "Installs, completed surveys, results and graph") : t("মনিটর ভিউ: ড্যাশবোর্ড ও ফলাফল", "Monitor view: dashboard and results"), 15, false, Color.WHITE));
+        root.addView(hero);
+        LinearLayout stats = row();
+        stats.addView(statBox(t("ইনস্টল ডিভাইস", "Installed Devices"), centralInstallCount >= 0 ? String.valueOf(centralInstallCount) : t("লোড হচ্ছে", "Loading")));
+        stats.addView(statBox(t("সম্পূর্ণ জরিপ", "Completed"), String.valueOf(displayRows.size())));
+        stats.addView(statBox(t("আজকে", "Today"), String.valueOf(today)));
+        root.addView(stats);
+        LinearLayout stats2 = row();
+        stats2.addView(statBox(t("সন্তুষ্টি", "Satisfaction"), pct + "%"));
+        stats2.addView(statBox(t("প্রশ্ন সংখ্যা", "Questions"), String.valueOf(questionCount())));
+        stats2.addView(statBox("Pending", String.valueOf(pendingCount)));
+        root.addView(stats2);
+        if (!adminDataStatus.isEmpty()) root.addView(text(adminDataStatus, 13, false, Color.rgb(203, 213, 225)));
+        Button refresh = secondaryButton(t("ড্যাশবোর্ড রিফ্রেশ করুন", "Refresh Dashboard")); refresh.setOnClickListener(v -> { adminDataLoaded = false; adminDataStatus = ""; showAdminPanel(); }); root.addView(refresh);
+        if (isAdmin) { Button unlock = primaryButton(t("🔓 সার্ভে আনলক / নতুন সার্ভে", "🔓 Unlock Survey / New Survey")); unlock.setOnClickListener(v -> unlockSurveyForAdmin()); root.addView(unlock); }
+        LinearLayout graphCard = darkCard();
+        graphCard.addView(text(t("রেটিং গ্রাফ", "Rating Graph"), 20, true, Color.WHITE));
+        AdminGraphView graph = new AdminGraphView(this, ratingCounts(displayRows));
+        graph.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(220)));
+        graphCard.addView(graph);
+        root.addView(graphCard);
         LinearLayout list = darkCard();
-        list.addView(text(t("অংশগ্রহণের সময় ও তারিখ", "Participation Date & Time"), 20, true, Color.WHITE));
-        if (lines.length == 0) list.addView(text(t("এখনো কেউ জরিপে অংশ নেয়নি।", "No one has participated yet."), 15, false, Color.rgb(203, 213, 225)));
-        for (int i = 0; i < lines.length; i++) {
-            String[] p = lines[i].split(",", -1);
+        list.addView(text(t("তারিখসহ জরিপ ফলাফল", "Survey Results with Date"), 20, true, Color.WHITE));
+        if (displayRows.isEmpty()) list.addView(text(t("এখনো কেউ জরিপ সম্পূর্ণ করেনি।", "No one has completed the survey yet."), 15, false, Color.rgb(203, 213, 225)));
+        int limit = Math.min(displayRows.size(), 50);
+        for (int i = 0; i < limit; i++) {
+            final int index = i;
+            String row = displayRows.get(i);
+            String[] p = row.split(",", -1);
             String when = p.length > 0 ? p[0] : "";
             String unit = p.length > 3 ? p[3] : "";
             String overallText = p.length > 7 ? p[7] : "";
             LinearLayout item = darkCard();
             item.addView(text("#" + (i + 1) + "  •  " + when, 17, true, Color.WHITE));
             item.addView(text(t("ইউনিট: ", "Unit: ") + (unit.isEmpty() ? t("দেওয়া হয়নি", "Not given") : unit) + "  •  " + t("সামগ্রিক: ", "Overall: ") + overallText + "/5", 14, false, Color.rgb(203, 213, 225)));
+            item.setOnClickListener(v -> showResponseDetails(row, index));
             list.addView(item);
         }
+        if (displayRows.size() > limit) list.addView(text(t("সর্বশেষ ৫০টি ফলাফল দেখানো হচ্ছে।", "Showing latest 50 results."), 13, false, Color.rgb(203, 213, 225)));
         root.addView(list);
-        Button share = primaryButton(t("CSV রিপোর্ট শেয়ার করুন", "Share CSV Report")); share.setOnClickListener(v -> shareCsv(rows)); root.addView(share);
+        LinearLayout reports = darkCard();
+        reports.addView(text(t("সাপ্তাহিক রিপোর্ট", "Weekly Report"), 20, true, Color.WHITE));
+        reports.addView(text(t("পরবর্তী অটো রিপোর্ট: ", "Next auto report: ") + weeklyNextText(), 14, false, Color.rgb(203, 213, 225)));
+        Button csv = primaryButton(t("CSV রিপোর্ট শেয়ার করুন", "Share CSV Report")); csv.setOnClickListener(v -> shareCsv(joinRows(displayRows))); reports.addView(csv);
+        Button pdf = secondaryButton(t("PDF রিপোর্ট শেয়ার করুন", "Share PDF Report")); pdf.setOnClickListener(v -> sharePdfReport()); reports.addView(pdf);
+        Button weekly = secondaryButton(t("এখন সাপ্তাহিক রিপোর্ট তৈরি করুন", "Generate Weekly Report Now")); weekly.setOnClickListener(v -> generateWeeklyReportNow()); reports.addView(weekly);
+        root.addView(reports);
+        if (isAdmin) {
+            LinearLayout settings = darkCard();
+            settings.addView(text(t("শিরোনাম ও হেডলাইন", "Title & Headline"), 20, true, Color.WHITE));
+            EditText titleBn = input("Bangla title"); titleBn.setText(prefs.getString("custom_title_bn", "অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ")); settings.addView(titleBn);
+            EditText titleEn = input("English title"); titleEn.setText(prefs.getString("custom_title_en", "Internal Customer Satisfaction Survey")); settings.addView(titleEn);
+            EditText headlineBn = input("Bangla headline"); headlineBn.setText(prefs.getString("custom_headline_bn", "সব প্রশ্ন এক পেজে • স্ক্রল করে উত্তর দিন • শেষে সেভ করলে লক হবে")); settings.addView(headlineBn);
+            EditText headlineEn = input("English headline"); headlineEn.setText(prefs.getString("custom_headline_en", "All questions on one page • Scroll to answer • Final save locks the survey")); settings.addView(headlineEn);
+            Button saveTitle = primaryButton(t("শিরোনাম সেভ করুন", "Save Title")); saveTitle.setOnClickListener(v -> { prefs.edit().putString("custom_title_bn", titleBn.getText().toString().trim()).putString("custom_title_en", titleEn.getText().toString().trim()).putString("custom_headline_bn", headlineBn.getText().toString().trim()).putString("custom_headline_en", headlineEn.getText().toString().trim()).apply(); pushSurveyConfig(true); showAdminPanel(); }); settings.addView(saveTitle);
+            root.addView(settings);
+            LinearLayout qManager = darkCard();
+            qManager.addView(text(t("প্রশ্ন পরিচালনা", "Question Manager"), 20, true, Color.WHITE));
+            qManager.addView(text(t("প্রশ্ন এডিট, ডিলিট, রিপ্লেস, যোগ বা কমাতে পারবেন।", "Edit, delete, replace, add or reduce questions."), 14, false, Color.rgb(203, 213, 225)));
+            ArrayList<String[]> pairs = loadQuestionPairs();
+            for (int i = 0; i < pairs.size(); i++) {
+                final int index = i;
+                LinearLayout item = darkCard();
+                item.addView(text(t("প্রশ্ন ", "Question ") + (i + 1), 17, true, Color.WHITE));
+                final EditText qBn = input("Bangla question"); qBn.setText(pairs.get(i)[0]); item.addView(qBn);
+                final EditText qEn = input("English question"); qEn.setText(pairs.get(i)[1]); item.addView(qEn);
+                Button saveQ = secondaryButton(t("সেভ / রিপ্লেস করুন", "Save / Replace")); saveQ.setOnClickListener(v -> { ArrayList<String[]> next = loadQuestionPairs(); next.set(index, new String[]{qBn.getText().toString(), qEn.getText().toString()}); saveQuestionPairs(next); Toast.makeText(this, t("প্রশ্ন সেভ হয়েছে", "Question saved"), Toast.LENGTH_SHORT).show(); showAdminPanel(); }); item.addView(saveQ);
+                Button deleteQ = secondaryButton(t("প্রশ্ন ডিলিট করুন", "Delete Question")); deleteQ.setOnClickListener(v -> { ArrayList<String[]> next = loadQuestionPairs(); if (next.size() <= 1) { Toast.makeText(this, t("কমপক্ষে ১টি প্রশ্ন থাকতে হবে", "At least 1 question is required"), Toast.LENGTH_SHORT).show(); return; } next.remove(index); saveQuestionPairs(next); Toast.makeText(this, t("প্রশ্ন ডিলিট হয়েছে", "Question deleted"), Toast.LENGTH_SHORT).show(); showAdminPanel(); }); item.addView(deleteQ);
+                qManager.addView(item);
+            }
+            final EditText newBn = input("New Bangla question"); qManager.addView(newBn);
+            final EditText newEn = input("New English question"); qManager.addView(newEn);
+            Button addQ = primaryButton(t("নতুন প্রশ্ন যোগ করুন", "Add New Question")); addQ.setOnClickListener(v -> { ArrayList<String[]> next = loadQuestionPairs(); next.add(new String[]{newBn.getText().toString(), newEn.getText().toString()}); saveQuestionPairs(next); Toast.makeText(this, t("প্রশ্ন যোগ হয়েছে", "Question added"), Toast.LENGTH_SHORT).show(); showAdminPanel(); }); qManager.addView(addQ);
+            Button resetQ = secondaryButton(t("ডিফল্ট প্রশ্ন ফিরিয়ে আনুন", "Restore Default Questions")); resetQ.setOnClickListener(v -> { saveQuestionPairs(defaultQuestionPairs()); showAdminPanel(); }); qManager.addView(resetQ);
+            root.addView(qManager);
+            LinearLayout design = darkCard();
+            design.addView(text(t("ইন্টারফেস ডিজাইন", "Interface Design"), 20, true, Color.WHITE));
+            String[] designNames = {t("নিয়ন", "Neon"), t("অফিসিয়াল নেভি", "Official Navy"), t("এমারল্ড", "Emerald"), t("ভায়োলেট গোল্ড", "Violet Gold")};
+            for (int i = 0; i < designNames.length; i++) {
+                final int preset = i;
+                Button b = chip(designNames[i], designPreset() == i);
+                b.setOnClickListener(v -> { prefs.edit().putInt("design_preset", preset).apply(); pushSurveyConfig(true); showAdminPanel(); });
+                design.addView(b);
+            }
+            root.addView(design);
+            LinearLayout security = darkCard();
+            security.addView(text(t("পাসওয়ার্ড ও মনিটর", "Password & Monitor"), 20, true, Color.WHITE));
+            EditText currentPass = input(t("বর্তমান অ্যাডমিন পাসওয়ার্ড", "Current admin password")); currentPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); security.addView(currentPass);
+            EditText newPass = input(t("নতুন অ্যাডমিন পাসওয়ার্ড", "New admin password")); newPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); security.addView(newPass);
+            EditText confirmPass = input(t("নতুন পাসওয়ার্ড আবার দিন", "Confirm new password")); confirmPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); security.addView(confirmPass);
+            Button changePass = primaryButton(t("পাসওয়ার্ড পরিবর্তন করুন", "Change Password")); changePass.setOnClickListener(v -> {
+                String next = newPass.getText().toString().trim();
+                if (!adminPasswordMatches(currentPass.getText().toString().trim())) { Toast.makeText(this, t("বর্তমান পাসওয়ার্ড ভুল", "Current password is wrong"), Toast.LENGTH_SHORT).show(); return; }
+                if (next.length() < 4 || !next.equals(confirmPass.getText().toString().trim())) { Toast.makeText(this, t("নতুন পাসওয়ার্ড মিলছে না", "New password does not match"), Toast.LENGTH_SHORT).show(); return; }
+                prefs.edit().putString("admin_password_hash", hashPassword(next)).remove("admin_pin").apply();
+                Toast.makeText(this, t("পাসওয়ার্ড পরিবর্তন হয়েছে", "Password changed"), Toast.LENGTH_SHORT).show();
+            }); security.addView(changePass);
+            EditText monitorCode = input(t("মনিটর কোড সেট করুন", "Set monitor code")); monitorCode.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); security.addView(monitorCode);
+            Button makeMonitor = secondaryButton(t("মনিটর চালু / কোড সেভ করুন", "Enable Monitor / Save Code")); makeMonitor.setOnClickListener(v -> { String code = monitorCode.getText().toString().trim(); if (code.length() < 4) { Toast.makeText(this, t("মনিটর কোড কমপক্ষে ৪ অক্ষর দিন", "Monitor code must be at least 4 characters"), Toast.LENGTH_SHORT).show(); return; } prefs.edit().putString("monitor_password_hash", hashPassword(code)).putBoolean("monitor_enabled", true).apply(); Toast.makeText(this, t("মনিটর কোড সেভ হয়েছে", "Monitor code saved"), Toast.LENGTH_SHORT).show(); }); security.addView(makeMonitor);
+            Button disableMonitor = secondaryButton(t("মনিটর বন্ধ করুন", "Disable Monitor")); disableMonitor.setOnClickListener(v -> { prefs.edit().putBoolean("monitor_enabled", false).apply(); Toast.makeText(this, t("মনিটর বন্ধ হয়েছে", "Monitor disabled"), Toast.LENGTH_SHORT).show(); }); security.addView(disableMonitor);
+            root.addView(security);
+            LinearLayout central = darkCard();
+            central.addView(text(t("Central Submit সেটিংস", "Central Submit Settings"), 20, true, Color.WHITE));
+            central.addView(text("Pending sync: " + pendingCount, 15, true, Color.rgb(253, 224, 171)));
+            EditText supaUrl = input("Firebase Realtime Database URL"); supaUrl.setText(prefs.getString("supabase_url", DEFAULT_RTDB_URL)); central.addView(supaUrl);
+            EditText supaKey = input("Firebase key (optional)"); supaKey.setText(prefs.getString("supabase_key", "")); central.addView(supaKey);
+            EditText supaTable = input("Table name"); supaTable.setText(prefs.getString("supabase_table", "survey_responses")); central.addView(supaTable);
+            Button saveCentral = primaryButton(t("Central সেটিংস সেভ করুন", "Save Central Settings"));
+            saveCentral.setOnClickListener(v -> { prefs.edit().putString("supabase_url", supaUrl.getText().toString().trim()).putString("supabase_key", supaKey.getText().toString().trim()).putString("supabase_table", supaTable.getText().toString().trim().isEmpty() ? "survey_responses" : supaTable.getText().toString().trim()).apply(); adminDataLoaded = false; adminDataStatus = ""; registerDeviceInstall(); fetchSurveyConfig(); Toast.makeText(this, t("সেটিংস সেভ হয়েছে", "Settings saved"), Toast.LENGTH_SHORT).show(); showAdminPanel(); });
+            central.addView(saveCentral);
+            Button syncNow = secondaryButton(t("Pending sync করুন", "Sync Pending")); syncNow.setOnClickListener(v -> syncPendingCentral(true)); central.addView(syncNow);
+            root.addView(central);
+        } else {
+            root.addView(text(t("মনিটর শুধু ড্যাশবোর্ড, ফলাফল ও রিপোর্ট দেখতে পারবে।", "Monitor can view dashboard, results and reports only."), 14, false, Color.rgb(203, 213, 225)));
+        }
         Button back = secondaryButton(t("জরিপে ফিরুন", "Back to Survey")); back.setOnClickListener(v -> showStep()); root.addView(back);
+    }
+
+    private ArrayList<String> localRows() {
+        ArrayList<String> rows = new ArrayList<>();
+        String saved = prefs.getString("rows", "");
+        if (!saved.isEmpty()) for (String line : saved.trim().split("\n")) if (!line.trim().isEmpty()) rows.add(line);
+        return rows;
+    }
+    private ArrayList<String> displayRows() {
+        if (centralResponseCount >= 0) return new ArrayList<>(centralRowsCache);
+        return localRows();
+    }
+    private String joinRows(ArrayList<String> rows) {
+        StringBuilder out = new StringBuilder();
+        for (String row : rows) out.append(row).append("\n");
+        return out.toString();
+    }
+    private int[] ratingCounts(ArrayList<String> rows) {
+        int[] counts = new int[6];
+        for (String row : rows) {
+            String[] p = row.split(",", -1);
+            if (p.length <= 4) continue;
+            for (String score : p[4].split(";")) {
+                if (score.equals("5")) counts[0]++; else if (score.equals("4")) counts[1]++; else if (score.equals("3")) counts[2]++; else if (score.equals("2")) counts[3]++; else if (score.equals("1")) counts[4]++; else if (score.equals("N/A")) counts[5]++;
+            }
+        }
+        return counts;
+    }
+    private void showResponseDetails(String row, int index) {
+        String[] p = row.split(",", -1);
+        StringBuilder details = new StringBuilder();
+        details.append(t("তারিখ ও সময়: ", "Date & time: ")).append(get(p, 0)).append("\n");
+        details.append(t("বছর: ", "Year: ")).append(get(p, 1)).append("  •  ").append(get(p, 2)).append("\n");
+        details.append(t("ইউনিট: ", "Unit: ")).append(get(p, 3).isEmpty() ? t("দেওয়া হয়নি", "Not given") : get(p, 3)).append("\n");
+        details.append(t("সামগ্রিক সন্তুষ্টি: ", "Overall: ")).append(get(p, 7)).append("/5\n\n");
+        String[] scores = get(p, 4).split(";");
+        String[] qs = questions();
+        for (int i = 0; i < scores.length; i++) {
+            if (scores[i].isEmpty()) continue;
+            details.append(i + 1).append(". ").append(i < qs.length ? qs[i] : t("প্রশ্ন", "Question")).append("\n").append(t("উত্তর: ", "Answer: ")).append(scores[i]).append("\n\n");
+        }
+        if (!get(p, 8).isEmpty()) details.append(t("সমস্যা: ", "Problems: ")).append(get(p, 8)).append("\n\n");
+        if (!get(p, 9).isEmpty()) details.append(t("সবচেয়ে ভালো: ", "Best area: ")).append(get(p, 9)).append("\n\n");
+        if (!get(p, 10).isEmpty()) details.append(t("উন্নতি প্রয়োজন: ", "Improvement: ")).append(get(p, 10)).append("\n\n");
+        if (!get(p, 11).isEmpty()) details.append(t("পরামর্শ: ", "Suggestion: ")).append(get(p, 11));
+        new AlertDialog.Builder(this).setTitle(t("ফলাফল ", "Result ") + (index + 1)).setMessage(details.toString()).setPositiveButton("OK", null).show();
+    }
+
+    private String centralBaseUrl() {
+        String url = prefs.getString("supabase_url", DEFAULT_RTDB_URL).trim();
+        if (url.isEmpty()) url = DEFAULT_RTDB_URL;
+        if (url.endsWith("/survey_responses")) url = url.substring(0, url.length() - "/survey_responses".length());
+        if (url.endsWith("/")) url = url.substring(0, url.length() - 1);
+        return url;
+    }
+    private String centralTable() {
+        String table = prefs.getString("supabase_table", "survey_responses").trim();
+        return table.isEmpty() ? "survey_responses" : table;
+    }
+    private String httpGet(String urlText) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlText);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET"); conn.setConnectTimeout(10000); conn.setReadTimeout(10000);
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[4096]; int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+                return out.toString("UTF-8");
+            }
+        } catch (Exception e) { return null; } finally { if (conn != null) conn.disconnect(); }
+    }
+    private boolean httpPut(String urlText, String json) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlText);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("PUT"); conn.setConnectTimeout(10000); conn.setReadTimeout(10000); conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json");
+            byte[] body = json.getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = conn.getOutputStream()) { os.write(body); }
+            int code = conn.getResponseCode();
+            return code >= 200 && code < 300;
+        } catch (Exception e) { return false; } finally { if (conn != null) conn.disconnect(); }
+    }
+    private void registerDeviceInstall() {
+        String installId = prefs.getString("install_id", "");
+        if (installId.isEmpty()) { installId = UUID.randomUUID().toString(); prefs.edit().putString("install_id", installId).putString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())).apply(); }
+        final String deviceId = installId;
+        new Thread(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
+                body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
+                body.put("app_version", "2.1.0");
+                body.put("language", bangla ? "bn" : "en");
+                httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
+            } catch (Exception ignored) { }
+        }).start();
+    }
+    private JSONObject surveyConfigJson() {
+        JSONObject config = new JSONObject();
+        try {
+            config.put("title_bn", prefs.getString("custom_title_bn", "অভ্যন্তরীণ গ্রাহক সন্তুষ্টি জরিপ"));
+            config.put("title_en", prefs.getString("custom_title_en", "Internal Customer Satisfaction Survey"));
+            config.put("headline_bn", prefs.getString("custom_headline_bn", "সব প্রশ্ন এক পেজে • স্ক্রল করে উত্তর দিন • শেষে সেভ করলে লক হবে"));
+            config.put("headline_en", prefs.getString("custom_headline_en", "All questions on one page • Scroll to answer • Final save locks the survey"));
+            config.put("design_preset", designPreset());
+            JSONArray arr = new JSONArray();
+            for (String[] pair : loadQuestionPairs()) { JSONObject o = new JSONObject(); o.put("bn", pair[0]); o.put("en", pair[1]); arr.put(o); }
+            config.put("questions", arr);
+            config.put("updated_at", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
+        } catch (Exception ignored) { }
+        return config;
+    }
+    private void applySurveyConfigJson(JSONObject config) {
+        try {
+            SharedPreferences.Editor editor = prefs.edit();
+            if (config.has("title_bn")) editor.putString("custom_title_bn", config.optString("title_bn"));
+            if (config.has("title_en")) editor.putString("custom_title_en", config.optString("title_en"));
+            if (config.has("headline_bn")) editor.putString("custom_headline_bn", config.optString("headline_bn"));
+            if (config.has("headline_en")) editor.putString("custom_headline_en", config.optString("headline_en"));
+            if (config.has("design_preset")) editor.putInt("design_preset", config.optInt("design_preset", 0));
+            if (config.has("questions")) editor.putString("custom_questions_json", config.getJSONArray("questions").toString());
+            editor.apply();
+            ensureRatingsSize();
+        } catch (Exception ignored) { }
+    }
+    private void fetchSurveyConfig() {
+        new Thread(() -> {
+            String body = httpGet(centralBaseUrl() + "/survey_config.json");
+            if (body == null || body.trim().equals("null")) return;
+            try {
+                JSONObject config = new JSONObject(body);
+                applySurveyConfigJson(config);
+                runOnUiThread(() -> { if (!"admin".equals(headerScreen)) refreshHeaderScreen(); });
+            } catch (Exception ignored) { }
+        }).start();
+    }
+    private void pushSurveyConfig(boolean showToast) {
+        new Thread(() -> {
+            boolean ok = httpPut(centralBaseUrl() + "/survey_config.json", surveyConfigJson().toString());
+            if (showToast) runOnUiThread(() -> Toast.makeText(this, ok ? t("Central config sync হয়েছে", "Central config synced") : t("Local save হয়েছে, central sync হয়নি", "Saved locally, central sync failed"), Toast.LENGTH_SHORT).show());
+        }).start();
+    }
+    private int countJsonItems(String body) {
+        if (body == null) return -1;
+        String trimmed = body.trim();
+        if (trimmed.equals("null") || trimmed.isEmpty()) return 0;
+        try {
+            if (trimmed.startsWith("[")) return new JSONArray(trimmed).length();
+            return new JSONObject(trimmed).length();
+        } catch (Exception e) { return -1; }
+    }
+    private ArrayList<String> parseCentralResponses(String body) {
+        ArrayList<String> rows = new ArrayList<>();
+        if (body == null || body.trim().equals("null")) return rows;
+        try {
+            JSONObject root = new JSONObject(body);
+            Iterator<String> keys = root.keys();
+            while (keys.hasNext()) {
+                JSONObject o = root.optJSONObject(keys.next());
+                if (o == null) continue;
+                String row = clean(o.optString("submitted_at")) + "," + clean(o.optString("survey_year")) + "," + clean(o.optString("period")) + "," + clean(o.optString("unit")) + "," + clean(o.optString("scores")) + "," + o.optInt("total_score") + "," + o.optInt("max_score") + "," + o.optInt("overall") + "," + clean(o.optString("problems")) + "," + clean(o.optString("best_area")) + "," + clean(o.optString("improvement_area")) + "," + clean(o.optString("suggestion"));
+                rows.add(row);
+            }
+        } catch (Exception ignored) { }
+        Collections.sort(rows, (a, b) -> b.compareTo(a));
+        return rows;
+    }
+    private void loadAdminCentralData() {
+        if ("loading".equals(adminDataStatus)) return;
+        adminDataStatus = "loading";
+        new Thread(() -> {
+            String installsBody = httpGet(centralBaseUrl() + "/device_installs.json");
+            String responsesBody = httpGet(centralBaseUrl() + "/" + centralTable() + ".json");
+            int installs = countJsonItems(installsBody);
+            ArrayList<String> rows = parseCentralResponses(responsesBody);
+            runOnUiThread(() -> {
+                centralInstallCount = installs;
+                if (responsesBody != null) { centralRowsCache.clear(); centralRowsCache.addAll(rows); centralResponseCount = rows.size(); adminDataStatus = t("Firebase থেকে ডেটা লোড হয়েছে।", "Data loaded from Firebase."); }
+                else { centralResponseCount = -1; adminDataStatus = t("Central ডেটা পাওয়া যায়নি, লোকাল ডেটা দেখানো হচ্ছে।", "Central data unavailable, showing local data."); }
+                adminDataLoaded = true;
+                if ("admin".equals(headerScreen)) showAdminPanel();
+            });
+        }).start();
+    }
+
+    private String buildCsvReport(ArrayList<String> rows) {
+        return "time,year,period,unit,scores,total,max,overall,problems,best,improve,suggestion\n" + joinRows(rows);
+    }
+    private byte[] buildPdfReport(ArrayList<String> rows) {
+        PdfDocument document = new PdfDocument();
+        try {
+            PdfDocument.PageInfo pageInfo = new PdfDocument.PageInfo.Builder(595, 842, 1).create();
+            PdfDocument.Page page = document.startPage(pageInfo);
+            Canvas canvas = page.getCanvas();
+            Paint titlePaint = new Paint(Paint.ANTI_ALIAS_FLAG); titlePaint.setTextSize(24); titlePaint.setFakeBoldText(true); titlePaint.setColor(Color.rgb(15, 23, 42));
+            Paint bodyPaint = new Paint(Paint.ANTI_ALIAS_FLAG); bodyPaint.setTextSize(14); bodyPaint.setColor(Color.rgb(30, 41, 59));
+            int y = 56;
+            canvas.drawText("BGL RMG Survey Weekly Report", 40, y, titlePaint); y += 30;
+            canvas.drawText("Generated: " + new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()), 40, y, bodyPaint); y += 26;
+            canvas.drawText("Installed devices: " + (centralInstallCount >= 0 ? centralInstallCount : "N/A"), 40, y, bodyPaint); y += 22;
+            canvas.drawText("Completed surveys: " + rows.size(), 40, y, bodyPaint); y += 22;
+            int[] counts = ratingCounts(rows);
+            canvas.drawText("Rating 5: " + counts[0] + "  Rating 4: " + counts[1] + "  Rating 3: " + counts[2], 40, y, bodyPaint); y += 22;
+            canvas.drawText("Rating 2: " + counts[3] + "  Rating 1: " + counts[4] + "  N/A: " + counts[5], 40, y, bodyPaint); y += 34;
+            canvas.drawText("Recent responses", 40, y, titlePaint); y += 28;
+            int limit = Math.min(rows.size(), 18);
+            for (int i = 0; i < limit; i++) {
+                String[] p = rows.get(i).split(",", -1);
+                canvas.drawText((i + 1) + ". " + get(p, 0) + "  Overall: " + get(p, 7) + "/5  Unit: " + get(p, 3), 40, y, bodyPaint);
+                y += 20;
+                if (y > 790) break;
+            }
+            document.finishPage(page);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            document.writeTo(out);
+            return out.toByteArray();
+        } catch (Exception e) { return new byte[0]; } finally { document.close(); }
+    }
+    private Uri saveBytesToDownloads(String name, byte[] bytes, String mime) {
+        if (Build.VERSION.SDK_INT < 29) return null;
+        try {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/BGL RMG Survey");
+            Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) return null;
+            try (OutputStream out = getContentResolver().openOutputStream(uri)) { if (out != null) out.write(bytes); }
+            return uri;
+        } catch (Exception e) { return null; }
+    }
+    private File saveBytesToAppFile(String name, byte[] bytes) {
+        try {
+            File dir = getExternalFilesDir(null);
+            if (dir == null) dir = getFilesDir();
+            File file = new File(dir, name);
+            try (FileOutputStream out = new FileOutputStream(file)) { out.write(bytes); }
+            return file;
+        } catch (Exception e) { return null; }
+    }
+    private boolean generateReportFiles() {
+        ArrayList<String> rows = displayRows();
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+        byte[] csv = buildCsvReport(rows).getBytes(StandardCharsets.UTF_8);
+        byte[] pdf = buildPdfReport(rows);
+        Uri csvUri = saveBytesToDownloads("rmg-survey-report-" + stamp + ".csv", csv, "text/csv");
+        Uri pdfUri = saveBytesToDownloads("rmg-survey-report-" + stamp + ".pdf", pdf, "application/pdf");
+        if (csvUri == null) saveBytesToAppFile("rmg-survey-report-" + stamp + ".csv", csv);
+        if (pdfUri == null) saveBytesToAppFile("rmg-survey-report-" + stamp + ".pdf", pdf);
+        return true;
+    }
+    private void sharePdfReport() {
+        ArrayList<String> rows = displayRows();
+        String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
+        byte[] pdf = buildPdfReport(rows);
+        Uri uri = saveBytesToDownloads("rmg-survey-report-" + stamp + ".pdf", pdf, "application/pdf");
+        if (uri != null) {
+            Intent intent = new Intent(Intent.ACTION_SEND);
+            intent.setType("application/pdf");
+            intent.putExtra(Intent.EXTRA_SUBJECT, "RMG Survey Report");
+            intent.putExtra(Intent.EXTRA_STREAM, uri);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(intent, "Share PDF report"));
+        } else {
+            File file = saveBytesToAppFile("rmg-survey-report-" + stamp + ".pdf", pdf);
+            Toast.makeText(this, file == null ? t("PDF তৈরি হয়নি", "PDF could not be generated") : t("PDF তৈরি হয়েছে", "PDF generated"), Toast.LENGTH_LONG).show();
+        }
+    }
+    private String weeklyNextText() {
+        long last = prefs.getLong("last_weekly_report_at", System.currentTimeMillis());
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(last + 7L * 24L * 60L * 60L * 1000L));
+    }
+    private void checkWeeklyReportDue() {
+        long now = System.currentTimeMillis();
+        long last = prefs.getLong("last_weekly_report_at", 0);
+        if (last == 0) { prefs.edit().putLong("last_weekly_report_at", now).apply(); return; }
+        if (now - last >= 7L * 24L * 60L * 60L * 1000L) {
+            if (generateReportFiles()) {
+                prefs.edit().putLong("last_weekly_report_at", now).apply();
+                Toast.makeText(this, t("সাপ্তাহিক রিপোর্ট তৈরি হয়েছে", "Weekly report generated"), Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+    private void generateWeeklyReportNow() {
+        generateReportFiles();
+        prefs.edit().putLong("last_weekly_report_at", System.currentTimeMillis()).apply();
+        Toast.makeText(this, t("সাপ্তাহিক রিপোর্ট তৈরি হয়েছে", "Weekly report generated"), Toast.LENGTH_LONG).show();
+        shareCsv(joinRows(displayRows()));
     }
 
     private void syncPendingCentral(boolean showToast) {
@@ -987,13 +1481,41 @@ public class MainActivity extends Activity {
     private GradientDrawable gradient(int c1, int c2, int radius) { return gradient(c1, c2, c2, radius); }
     private GradientDrawable gradient(int c1, int c2, int c3, int radius) { GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c1, c2, c3}); g.setCornerRadius(radius); return g; }
     private Button chip(String label, boolean selected) { Button b = new Button(this); b.setText(label); b.setTextSize(compact() ? 14 : 15); b.setPadding(14, compact() ? 7 : 10, 14, compact() ? 7 : 10); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2); p.setMargins(4, 6, 4, 6); b.setLayoutParams(p); styleChip(b, selected); return b; }
-    private void styleChip(Button b, boolean selected) { if (neonMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), 999) : gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 999); g.setStroke(2, selected ? Color.rgb(103, 232, 249) : Color.rgb(56, 189, 248)); b.setBackground(g); return; } if (dayMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(30, 41, 59)); GradientDrawable g = selected ? gradient(Color.rgb(18, 53, 91), Color.rgb(37, 99, 235), 999) : gradient(Color.rgb(255, 255, 255), Color.rgb(248, 250, 252), 999); g.setStroke(2, selected ? Color.rgb(18, 53, 91) : Color.rgb(203, 213, 225)); b.setBackground(g); return; } b.setTextColor(selected ? Color.WHITE : Color.rgb(221, 214, 254)); b.setBackground(selected ? gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.rgb(30, 41, 59), Color.rgb(51, 65, 85), 999)); }
+    private void styleChip(Button b, boolean selected) { if (neonMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(accent1(), accent2(), accent3(), 999) : gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 999); g.setStroke(2, selected ? accent1() : Color.rgb(56, 189, 248)); b.setBackground(g); return; } if (dayMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(30, 41, 59)); GradientDrawable g = selected ? gradient(Color.rgb(18, 53, 91), Color.rgb(37, 99, 235), 999) : gradient(Color.rgb(255, 255, 255), Color.rgb(248, 250, 252), 999); g.setStroke(2, selected ? Color.rgb(18, 53, 91) : Color.rgb(203, 213, 225)); b.setBackground(g); return; } b.setTextColor(selected ? Color.WHITE : Color.rgb(221, 214, 254)); b.setBackground(selected ? gradient(Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 999) : gradient(Color.rgb(30, 41, 59), Color.rgb(51, 65, 85), 999)); }
     private Button optionButton(String s, boolean selected) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 15 : 17); b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL); b.setPadding(20, compact() ? 11 : 18, 20, compact() ? 11 : 18); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, compact() ? 3 : 6, 0, compact() ? 3 : 6); b.setLayoutParams(p); styleOption(b, selected); return b; }
-    private void styleOption(Button b, boolean selected) { b.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT); if (neonMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), 22) : gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 22); g.setStroke(2, selected ? Color.rgb(103, 232, 249) : Color.rgb(56, 189, 248)); b.setBackground(g); return; } if (dayMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(15, 23, 42)); GradientDrawable g = selected ? gradient(Color.rgb(18, 53, 91), Color.rgb(37, 99, 235), 22) : gradient(Color.rgb(255, 255, 255), Color.rgb(248, 250, 252), 22); g.setStroke(2, selected ? Color.rgb(29, 78, 216) : Color.rgb(215, 224, 234)); b.setBackground(g); return; } b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 22) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 22); g.setStroke(2, selected ? Color.rgb(125, 211, 252) : Color.rgb(71, 85, 105)); b.setBackground(g); }
-    private Button primaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 16 : 18); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextColor(Color.WHITE); GradientDrawable pg = neonMode ? gradient(Color.rgb(34, 211, 238), Color.rgb(168, 85, 247), Color.rgb(236, 72, 153), 999) : (dayMode ? gradient(Color.rgb(18, 53, 91), Color.rgb(37, 99, 235), 999) : gradient(Color.rgb(124, 58, 237), Color.rgb(236, 72, 153), Color.rgb(249, 115, 22), 999)); if (neonMode) pg.setStroke(2, Color.rgb(103, 232, 249)); else if (dayMode) pg.setStroke(2, Color.rgb(18, 53, 91)); b.setBackground(pg); b.setPadding(16, compact() ? 14 : 20, 16, compact() ? 14 : 20); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, compact() ? 5 : 8, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
-    private Button secondaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 14 : 16); if (neonMode) { b.setTextColor(Color.rgb(241, 245, 249)); GradientDrawable g = gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 999); g.setStroke(2, Color.rgb(168, 85, 247)); b.setBackground(g); } else if (dayMode) { b.setTextColor(Color.rgb(18, 53, 91)); GradientDrawable g = gradient(Color.rgb(255, 255, 255), Color.rgb(248, 250, 252), 999); g.setStroke(2, Color.rgb(203, 213, 225)); b.setBackground(g); } else { b.setTextColor(Color.rgb(221, 214, 254)); b.setBackground(gradient(Color.rgb(30, 41, 59), Color.rgb(15, 23, 42), 999)); } b.setPadding(14, compact() ? 11 : 16, 14, compact() ? 11 : 16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 3, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
+    private void styleOption(Button b, boolean selected) { b.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT); if (neonMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(accent1(), accent2(), accent3(), 22) : gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 22); g.setStroke(2, selected ? accent1() : Color.rgb(56, 189, 248)); b.setBackground(g); return; } if (dayMode) { b.setTextColor(selected ? Color.WHITE : Color.rgb(15, 23, 42)); GradientDrawable g = selected ? gradient(Color.rgb(18, 53, 91), Color.rgb(37, 99, 235), 22) : gradient(Color.rgb(255, 255, 255), Color.rgb(248, 250, 252), 22); g.setStroke(2, selected ? Color.rgb(29, 78, 216) : Color.rgb(215, 224, 234)); b.setBackground(g); return; } b.setTextColor(selected ? Color.WHITE : Color.rgb(226, 232, 240)); GradientDrawable g = selected ? gradient(Color.rgb(14, 165, 233), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22), 22) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 22); g.setStroke(2, selected ? Color.rgb(125, 211, 252) : Color.rgb(71, 85, 105)); b.setBackground(g); }
+    private Button primaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 16 : 18); b.setTypeface(Typeface.DEFAULT_BOLD); b.setTextColor(Color.WHITE); GradientDrawable pg = neonMode ? gradient(accent1(), accent2(), accent3(), 999) : (dayMode ? gradient(Color.rgb(18, 53, 91), Color.rgb(37, 99, 235), 999) : gradient(Color.rgb(124, 58, 237), Color.rgb(236, 72, 153), Color.rgb(249, 115, 22), 999)); if (neonMode) pg.setStroke(2, accent1()); else if (dayMode) pg.setStroke(2, Color.rgb(18, 53, 91)); b.setBackground(pg); b.setPadding(16, compact() ? 14 : 20, 16, compact() ? 14 : 20); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, compact() ? 5 : 8, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
+    private Button secondaryButton(String s) { Button b = new Button(this); b.setText(s); b.setTextSize(compact() ? 14 : 16); if (neonMode) { b.setTextColor(Color.rgb(241, 245, 249)); GradientDrawable g = gradient(Color.rgb(7, 17, 39), Color.rgb(12, 26, 54), 999); g.setStroke(2, accent2()); b.setBackground(g); } else if (dayMode) { b.setTextColor(Color.rgb(18, 53, 91)); GradientDrawable g = gradient(Color.rgb(255, 255, 255), Color.rgb(248, 250, 252), 999); g.setStroke(2, Color.rgb(203, 213, 225)); b.setBackground(g); } else { b.setTextColor(Color.rgb(221, 214, 254)); b.setBackground(gradient(Color.rgb(30, 41, 59), Color.rgb(15, 23, 42), 999)); } b.setPadding(14, compact() ? 11 : 16, 14, compact() ? 11 : 16); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 3, 0, compact() ? 6 : 10); b.setLayoutParams(p); return b; }
     private TextView text(String s, int sp, boolean bold, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(themedTextColor(color)); t.setPadding(0, compact() ? 5 : 8, 0, compact() ? 4 : 6); if (bold) t.setTypeface(Typeface.DEFAULT_BOLD); return t; }
-    private EditText input(String hint) { EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(dayMode ? Color.rgb(100, 116, 139) : Color.rgb(148, 163, 184)); e.setTextColor(dayMode ? Color.rgb(15, 23, 42) : Color.WHITE); e.setTextSize(compact() ? 15 : 16); e.setPadding(18, compact() ? 12 : 18, 18, compact() ? 12 : 18); GradientDrawable g = neonMode ? gradient(Color.rgb(4, 10, 24), Color.rgb(8, 20, 40), 18) : (dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(248, 250, 252), 18) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 18)); if (dayMode) g.setStroke(2, Color.rgb(203, 213, 225)); else if (neonMode) g.setStroke(2, Color.rgb(168, 85, 247)); e.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); e.setLayoutParams(p); return e; }
+    private EditText input(String hint) { EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(dayMode ? Color.rgb(100, 116, 139) : Color.rgb(148, 163, 184)); e.setTextColor(dayMode ? Color.rgb(15, 23, 42) : Color.WHITE); e.setTextSize(compact() ? 15 : 16); e.setPadding(18, compact() ? 12 : 18, 18, compact() ? 12 : 18); GradientDrawable g = neonMode ? gradient(Color.rgb(4, 10, 24), Color.rgb(8, 20, 40), 18) : (dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(248, 250, 252), 18) : gradient(Color.rgb(15, 23, 42), Color.rgb(30, 41, 59), 18)); if (dayMode) g.setStroke(2, Color.rgb(203, 213, 225)); else if (neonMode) g.setStroke(2, accent2()); e.setBackground(g); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 6, 0, 6); e.setLayoutParams(p); return e; }
+
+    public static class AdminGraphView extends View {
+        private final int[] counts;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        public AdminGraphView(Context context, int[] counts) { super(context); this.counts = counts; }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            String[] labels = {"5", "4", "3", "2", "1", "N/A"};
+            int[] colors = {Color.rgb(34, 197, 94), Color.rgb(45, 212, 191), Color.rgb(34, 211, 238), Color.rgb(249, 115, 22), Color.rgb(236, 72, 153), Color.rgb(148, 163, 184)};
+            int max = 1;
+            for (int c : counts) max = Math.max(max, c);
+            float w = getWidth(); float h = getHeight();
+            float left = 24f; float right = w - 24f; float top = 24f; float bottom = h - 42f;
+            float slot = (right - left) / counts.length;
+            float barW = slot * 0.55f;
+            paint.setStyle(Paint.Style.FILL); paint.setColor(Color.argb(40, 255, 255, 255)); canvas.drawRoundRect(0, 0, w, h, 24, 24, paint);
+            paint.setColor(Color.rgb(148, 163, 184)); paint.setStrokeWidth(2f); canvas.drawLine(left, bottom, right, bottom, paint);
+            paint.setTextAlign(Paint.Align.CENTER);
+            for (int i = 0; i < counts.length; i++) {
+                float cx = left + slot * i + slot / 2f;
+                float barH = (bottom - top) * counts[i] / (float) max;
+                paint.setStyle(Paint.Style.FILL); paint.setColor(colors[i]);
+                canvas.drawRoundRect(cx - barW / 2f, bottom - barH, cx + barW / 2f, bottom, 10, 10, paint);
+                paint.setColor(Color.WHITE); paint.setTextSize(24f); canvas.drawText(String.valueOf(counts[i]), cx, Math.max(top + 18f, bottom - barH - 8f), paint);
+                paint.setColor(Color.rgb(226, 232, 240)); paint.setTextSize(22f); canvas.drawText(labels[i], cx, h - 14f, paint);
+            }
+        }
+    }
 
     public static class AnimatedToggleView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
