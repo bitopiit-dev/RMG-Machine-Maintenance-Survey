@@ -1,5 +1,9 @@
 # Changelog
 
+## Web
+
+- Added a responsive web version for laptop and desktop use with auto-adjust layout.
+
 ## v2.1.1
 
 - Added a visible Admin button in the header for easier admin login access.

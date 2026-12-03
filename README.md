@@ -49,3 +49,9 @@ K A Rahman
 ## Copyright
 
 Copyright © 2026 K A Rahman. All rights reserved. See `LICENSE`.
+
+## Web version
+
+- Responsive web version: `web/index.html` (GitHub Pages copy: `docs/index.html`)
+- Works on laptop, desktop, tablet, and mobile browsers with auto-adjust layout.
+- Uses the same Firebase Realtime Database config, responses, and device install endpoints as the Android app.
