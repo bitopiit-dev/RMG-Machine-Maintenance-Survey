@@ -164,6 +164,14 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void speakSelection(String label, String meaning) {
+        if (tts == null || !ttsReady) return;
+        configureFemaleVoice();
+        tts.stop();
+        String text = bangla ? ("আপনি এই উত্তরটি নির্বাচন করেছেন: অপশন " + label + ", " + meaning + "।") : ("You selected this answer: Option " + label + ", " + meaning + ".");
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "selected_answer");
+    }
+
     private String t(String bn, String en) { return bangla ? bn : en; }
     private String[] questions() { return bangla ? questionsBn : questionsEn; }
     private String[] problems() { return bangla ? problemsBn : problemsEn; }
@@ -350,7 +358,8 @@ public class MainActivity extends Activity {
                 Button b = optionButton(label + " • " + (bangla ? meaningsBn[j] : meaningsEn[j]), ratings[idx] == value); buttons.add(b);
                 b.setTextSize(compact() ? 13 : 15); b.setGravity(Gravity.CENTER); b.setPadding(8, compact() ? 10 : 14, 8, compact() ? 10 : 14);
                 LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1); bp.setMargins(3, 3, 3, 3); b.setLayoutParams(bp);
-                b.setOnClickListener(v -> { ratings[idx] = value; prefs.edit().putInt("rating_" + idx, value).apply(); for (Button x : buttons) styleOption(x, x == b); });
+                final String selectedLabel = label; final String selectedMeaning = bangla ? meaningsBn[j] : meaningsEn[j];
+                b.setOnClickListener(v -> { ratings[idx] = value; prefs.edit().putInt("rating_" + idx, value).apply(); for (Button x : buttons) styleOption(x, x == b); speakSelection(selectedLabel, selectedMeaning); });
                 orow.addView(b);
             }
             q.addView(orow);
@@ -388,7 +397,7 @@ public class MainActivity extends Activity {
         over.addView(text(t("সামগ্রিক সন্তুষ্টি", "Overall Satisfaction"), 23, true, Color.WHITE));
         over.addView(text(t("শেষে আপনার সামগ্রিক মূল্যায়ন দিন।", "Please give your overall rating."), 15, false, Color.WHITE));
         LinearLayout orow = row(); List<Button> obuttons = new ArrayList<>();
-        for (int n = 5; n >= 1; n--) { final int val = n; Button b = chip(String.valueOf(n), overall == val); obuttons.add(b); b.setOnClickListener(v -> { overall = val; for (Button x : obuttons) styleChip(x, x == b); }); orow.addView(b); }
+        for (int n = 5; n >= 1; n--) { final int val = n; Button b = chip(String.valueOf(n), overall == val); obuttons.add(b); b.setOnClickListener(v -> { overall = val; for (Button x : obuttons) styleChip(x, x == b); speakSelection(String.valueOf(val), bangla ? "সামগ্রিক সন্তুষ্টি" : "Overall satisfaction"); }); orow.addView(b); }
         over.addView(orow); root.addView(over);
     }
 
