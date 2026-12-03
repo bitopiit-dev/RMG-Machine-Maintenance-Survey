@@ -1,6 +1,13 @@
 package com.bitopibd.rmgsurvey;
 
 import android.app.Activity;
+import java.io.FileInputStream;
+import java.io.File;
+import android.util.Base64;
+import android.media.MediaRecorder;
+import android.media.MediaPlayer;
+import android.content.pm.PackageManager;
+import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -90,6 +97,12 @@ public class MainActivity extends Activity {
     private EditText bestInput;
     private EditText improveInput;
     private EditText suggestionInput;
+    private MediaRecorder recorder;
+    private MediaPlayer audioPlayer;
+    private File audioFile;
+    private boolean recordingAudio = false;
+    private TextView audioStatus;
+    private Button recordButton;
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private TextView clockTime;
@@ -109,6 +122,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         stopVoice();
+        if (recordingAudio) stopRecording();
+        stopAudioPlayback();
         super.onPause();
     }
 
@@ -176,6 +191,93 @@ public class MainActivity extends Activity {
     private String[] questions() { return bangla ? questionsBn : questionsEn; }
     private String[] problems() { return bangla ? problemsBn : problemsEn; }
     private String periodLabel() { return periodKey.equals("JAN_JUN") ? t("জানুয়ারি-জুন", "January-June") : t("জুলাই-ডিসেম্বর", "July-December"); }
+
+    private File surveyAudioFile() { return new File(getFilesDir(), "survey_voice_opinion.m4a"); }
+    private boolean hasAudio() { File f = surveyAudioFile(); return f.exists() && f.length() > 0; }
+    private void updateAudioStatus() {
+        if (audioStatus == null) return;
+        if (recordingAudio) audioStatus.setText(t("রেকর্ড হচ্ছে... সর্বোচ্চ ১ মিনিট", "Recording... maximum 1 minute"));
+        else if (hasAudio()) audioStatus.setText(t("ভয়েস রেকর্ড প্রস্তুত আছে", "Voice recording is ready"));
+        else audioStatus.setText(t("ভয়েস রেকর্ড নেই (ঐচ্ছিক)", "No voice recording (optional)"));
+        if (recordButton != null) recordButton.setText(recordingAudio ? t("⏹ রেকর্ড থামান", "⏹ Stop Recording") : t("🎙 ভয়েস রেকর্ড করুন", "🎙 Record Voice"));
+    }
+    private void toggleRecording() {
+        if (recordingAudio) { stopRecording(); return; }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7001); return; }
+        startRecording();
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 7001) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) startRecording();
+            else Toast.makeText(this, t("ভয়েস রেকর্ডের জন্য মাইক্রোফোন অনুমতি লাগবে", "Microphone permission is needed for voice recording"), Toast.LENGTH_SHORT).show();
+        }
+    }
+    private void startRecording() {
+        try {
+            stopAudioPlayback();
+            audioFile = surveyAudioFile();
+            recorder = new MediaRecorder();
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioEncodingBitRate(64000);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setMaxDuration(60000);
+            recorder.setOutputFile(audioFile.getAbsolutePath());
+            recorder.setOnInfoListener((mr, what, extra) -> { if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED) runOnUiThread(this::stopRecording); });
+            recorder.prepare();
+            recorder.start();
+            recordingAudio = true;
+            updateAudioStatus();
+        } catch (Exception e) {
+            recordingAudio = false;
+            Toast.makeText(this, t("রেকর্ড শুরু করা যায়নি", "Could not start recording"), Toast.LENGTH_SHORT).show();
+            updateAudioStatus();
+        }
+    }
+    private void stopRecording() {
+        if (recorder != null) {
+            try { recorder.stop(); } catch (Exception ignored) {}
+            try { recorder.release(); } catch (Exception ignored) {}
+            recorder = null;
+        }
+        recordingAudio = false;
+        updateAudioStatus();
+    }
+    private void stopAudioPlayback() {
+        if (audioPlayer != null) {
+            try { audioPlayer.stop(); } catch (Exception ignored) {}
+            try { audioPlayer.release(); } catch (Exception ignored) {}
+            audioPlayer = null;
+        }
+    }
+    private void playAudio() {
+        if (!hasAudio()) { Toast.makeText(this, t("আগে ভয়েস রেকর্ড করুন", "Please record voice first"), Toast.LENGTH_SHORT).show(); return; }
+        try {
+            stopAudioPlayback();
+            audioPlayer = new MediaPlayer();
+            audioPlayer.setDataSource(surveyAudioFile().getAbsolutePath());
+            audioPlayer.setOnCompletionListener(mp -> stopAudioPlayback());
+            audioPlayer.prepare();
+            audioPlayer.start();
+        } catch (Exception e) { Toast.makeText(this, t("অডিও চালানো যায়নি", "Could not play audio"), Toast.LENGTH_SHORT).show(); }
+    }
+    private void deleteAudio() {
+        stopRecording(); stopAudioPlayback();
+        File f = surveyAudioFile(); if (f.exists()) f.delete();
+        prefs.edit().remove("pending_audio_base64").remove("pending_audio_name").apply();
+        updateAudioStatus();
+    }
+    private String audioBase64() {
+        File f = surveyAudioFile();
+        if (!f.exists() || f.length() == 0) return "";
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] bytes = new byte[(int) f.length()]; int read = in.read(bytes);
+            if (read <= 0) return "";
+            return Base64.encodeToString(bytes, 0, read, Base64.NO_WRAP);
+        } catch (Exception e) { return ""; }
+    }
 
     private void showSurvey() {
         step = 0; overall = 0; yearText = ""; unitText = ""; bestText = ""; improveText = ""; suggestionText = ""; periodKey = "JAN_JUN";
@@ -387,6 +489,15 @@ public class MainActivity extends Activity {
         bestInput = input(t("সবচেয়ে ভালো বিষয়", "Best area")); bestInput.setText(bestText); comments.addView(bestInput);
         improveInput = input(t("সবচেয়ে বেশি উন্নতি প্রয়োজন", "Area needing most improvement")); improveInput.setText(improveText); comments.addView(improveInput);
         suggestionInput = input(t("উন্নয়নমূলক পরামর্শ", "Improvement suggestion")); suggestionInput.setText(suggestionText); comments.addView(suggestionInput);
+        comments.addView(text(t("ভয়েস মতামত (ঐচ্ছিক)", "Voice Opinion (optional)"), 17, true, Color.WHITE));
+        comments.addView(text(t("লেখার পাশাপাশি চাইলে ভয়েস রেকর্ড পাঠাতে পারবেন।", "You can also send a voice recording with your written opinion."), 13, false, Color.rgb(203, 213, 225)));
+        audioStatus = text("", 14, true, Color.rgb(253, 224, 171)); comments.addView(audioStatus);
+        LinearLayout audioRow = row();
+        recordButton = secondaryButton(t("🎙 ভয়েস রেকর্ড করুন", "🎙 Record Voice")); recordButton.setOnClickListener(v -> toggleRecording()); recordButton.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); audioRow.addView(recordButton);
+        Button playAudio = secondaryButton(t("▶ শুনুন", "▶ Play")); playAudio.setOnClickListener(v -> playAudio()); playAudio.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); audioRow.addView(playAudio);
+        Button deleteAudio = secondaryButton(t("মুছুন", "Delete")); deleteAudio.setOnClickListener(v -> deleteAudio()); deleteAudio.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); audioRow.addView(deleteAudio);
+        comments.addView(audioRow);
+        updateAudioStatus();
         root.addView(comments);
     }
 
@@ -413,8 +524,9 @@ public class MainActivity extends Activity {
         if (overall == 0) { Toast.makeText(this, t("সামগ্রিক সন্তুষ্টি নির্বাচন করুন", "Please select overall satisfaction"), Toast.LENGTH_SHORT).show(); return; }
         StringBuilder probs = new StringBuilder(); for (int i = 0; i < problemSelected.length; i++) if (problemSelected[i]) probs.append(problemsBn[i]).append(" | ");
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+        if (recordingAudio) stopRecording();
         String row = time + "," + clean(yearText) + "," + clean(periodLabel()) + "," + clean(unitText) + "," + scores + "," + total + "," + max + "," + overall + "," + clean(probs.toString()) + "," + clean(bestText) + "," + clean(improveText) + "," + clean(suggestionText);
-        prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putString("pending_rows", row + "\n" + prefs.getString("pending_rows", "")).putBoolean("survey_locked", true).putString("survey_locked_at", time).apply();
+        prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putString("pending_rows", row + "\n" + prefs.getString("pending_rows", "")).putBoolean("survey_locked", true).putString("survey_locked_at", time).putString("pending_audio_base64", audioBase64()).putString("pending_audio_name", hasAudio() ? "survey_voice_opinion.m4a" : "").apply();
         syncPendingCentral(false);
         Toast.makeText(this, t("ধন্যবাদ! আপনার মতামত জমা হয়েছে।", "Thank you! Your opinion has been submitted."), Toast.LENGTH_LONG).show();
         showLockedScreen();
@@ -521,7 +633,7 @@ public class MainActivity extends Activity {
             for (String line : lines) {
                 if (postCentralRow(centralUrl, key, table, line)) ok++; else remaining.append(line).append("\n");
             }
-            prefs.edit().putString("pending_rows", remaining.toString()).apply();
+            prefs.edit().putString("pending_rows", remaining.toString()).apply(); if (ok > 0) prefs.edit().remove("pending_audio_base64").remove("pending_audio_name").apply();
             final int okCount = ok; final int totalCount = lines.length;
             runOnUiThread(() -> { Toast.makeText(this, t("Central sync: ", "Central sync: ") + okCount + "/" + totalCount, Toast.LENGTH_LONG).show(); });
         }).start();
@@ -546,7 +658,7 @@ public class MainActivity extends Activity {
 
     private String centralJson(String row) {
         String[] p = row.split(",", -1);
-        return "{\"submitted_at\":\"" + json(get(p,0)) + "\",\"survey_year\":\"" + json(get(p,1)) + "\",\"period\":\"" + json(get(p,2)) + "\",\"unit\":\"" + json(get(p,3)) + "\",\"scores\":\"" + json(get(p,4)) + "\",\"total_score\":" + safeInt(get(p,5)) + ",\"max_score\":" + safeInt(get(p,6)) + ",\"overall\":" + safeInt(get(p,7)) + ",\"problems\":\"" + json(get(p,8)) + "\",\"best_area\":\"" + json(get(p,9)) + "\",\"improvement_area\":\"" + json(get(p,10)) + "\",\"suggestion\":\"" + json(get(p,11)) + "\"}";
+        return "{\"submitted_at\":\"" + json(get(p,0)) + "\",\"survey_year\":\"" + json(get(p,1)) + "\",\"period\":\"" + json(get(p,2)) + "\",\"unit\":\"" + json(get(p,3)) + "\",\"scores\":\"" + json(get(p,4)) + "\",\"total_score\":" + safeInt(get(p,5)) + ",\"max_score\":" + safeInt(get(p,6)) + ",\"overall\":" + safeInt(get(p,7)) + ",\"problems\":\"" + json(get(p,8)) + "\",\"best_area\":\"" + json(get(p,9)) + "\",\"improvement_area\":\"" + json(get(p,10)) + "\",\"suggestion\":\"" + json(get(p,11)) + "\",\"audio_name\":\"" + json(prefs.getString("pending_audio_name", "")) + "\",\"audio_base64\":\"" + prefs.getString("pending_audio_base64", "") + "\"}";
     }
     private String get(String[] p, int i) { return i < p.length ? p[i] : ""; }
     private String json(String s) { return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\""); }
