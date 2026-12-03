@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.0.0
+
+- Removed Day mode and matched the neon reference glass UI with circular stats and period switch.
+
 ## v1.9.11
 
 - Replaced vibrant Day mode styling with decent official survey colors; Neon mode remains unchanged.

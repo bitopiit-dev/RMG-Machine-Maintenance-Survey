@@ -4,7 +4,7 @@ Android survey app for anonymous Maintenance Department service evaluation by th
 
 ## Current version
 
-- Version: 1.9.11
+- Version: 2.0.0
 - Package: `com.bitopibd.rmgsurvey.bgl`
 - Platform: Android
 
@@ -12,10 +12,10 @@ Android survey app for anonymous Maintenance Department service evaluation by th
 
 - Anonymous mobile survey participation
 - Bangla/English language switch
-- Decent official survey day mode with Day/Neon toggle
-- Neon mode with glowing navy cards and vibrant neon borders
+- Neon-only reference glass UI
+- Neon glass cards with cyan borders, circular stats, and animated background
 - App share option with share icon, download link, and QR code
-- Compact animated header toggles: BN/EN, DY/NE, and Share side by side
+- Compact animated BN/EN toggle and Share side by side
 - Present date shown in the survey header
 - One scroll page with all questions and one final **Save and Lock** action
 - 10 maintenance service rating questions (5 to 1 and N/A)
