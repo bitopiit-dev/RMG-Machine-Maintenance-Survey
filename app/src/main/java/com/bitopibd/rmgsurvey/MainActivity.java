@@ -74,9 +74,9 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.0/RMG-Machine-Maintenance-Survey-v2.1.0.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.1/RMG-Machine-Maintenance-Survey-v2.1.1.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1r6GGWl2664fnFC7BRKkcfxB/qqqqqq/gHpBH+PAL4YG+E6vkYt6uNClRzrrigd9WuUIA+00yAyFHkRuW7CUtK4CciYKjyDWH/QofToUpFH/9Wp6eYy4qquWDi41sW68I1ltjsPlb8HuvHKU5gqo1mjMOHy/kBv08v30Qf0fwkQuvImpxivZHb7H67FM/Uk/Vr+8JPHMdQIOu+3LHCb66HBKBQIgI/byWGuxioKykaMM1OcDFYbStSzU+GmYIWOnXWCiXU8LndVUjZrfvQxnLpqvLw+K7EbEZ8hvabhzKFTSTLiNqvnHf+AXqEVwkY/kZ6qBKpwUKbHmNE7qVw+ce/11EP4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1jaGGWl26+ofnFC7BUqkcfxB/qqqqqq/gHMRH+PAL5e2+E6vkAleuNClRzJHigd9Wu3KA+00yIiNnkRuW5AQ9K4CcuYKjyDWH4wofToUpFH/9Wp7eYC4qquWDi81sW68I1+tjsPlb8De3nKU5gu4xGjMOHy/89v08v30Qg0fwkQusDGpxivZH8rH67FM+ns/Vr+8RHvMdQIObfVLHDb60rRKBQIgT3byWGuxuEKykaMM4KcDFYbSryzU+GmYL2unXWCiXUMLndVUjprdvQxnLxqeLw+K7EbFB8hvabhdmFTSTLiRGvnHf+AYDEVwkY/jy6qBKpwXlLHmNE7rxg+ce/11VL4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -563,14 +563,20 @@ public class MainActivity extends Activity {
         LinearLayout controlBar = row(); controlBar.setGravity(Gravity.CENTER_VERTICAL);
         AnimatedToggleView langToggle = animatedToggle("BN", "EN", bangla, t("ভাষা বদলান", "Switch language"));
         langToggle.setOnClickListener(v -> langToggle.animateToggle(() -> { bangla = !bangla; prefs.edit().putBoolean("bangla", bangla).apply(); showStep(); }));
-        LinearLayout.LayoutParams langParams = new LinearLayout.LayoutParams(0, dp(42), 1); langParams.setMargins(0, 0, dp(8), 0); controlBar.addView(langToggle, langParams);
+        LinearLayout.LayoutParams langParams = new LinearLayout.LayoutParams(0, dp(42), 1); langParams.setMargins(0, 0, dp(6), 0); controlBar.addView(langToggle, langParams);
         LinearLayout shareBtn = row(); shareBtn.setGravity(Gravity.CENTER); shareBtn.setContentDescription(t("অ্যাপ শেয়ার করুন", "Share app"));
         shareBtn.setBackground(gradient(Color.rgb(34, 211, 238), Color.rgb(99, 102, 241), Color.rgb(168, 85, 247), 999));
         shareBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
         ShareIconView shareIcon = new ShareIconView(this); shareIcon.setLayoutParams(new LinearLayout.LayoutParams(dp(18), dp(18))); shareBtn.addView(shareIcon);
         TextView shareText = text(t("শেয়ার", "Share"), 12, true, Color.WHITE); shareText.setPadding(dp(4), 0, 0, 0); shareBtn.addView(shareText);
         shareBtn.setOnClickListener(v -> { pop(shareBtn); showShareDialog(); });
-        controlBar.addView(shareBtn, new LinearLayout.LayoutParams(0, dp(42), 1));
+        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(0, dp(42), 1); shareParams.setMargins(0, 0, dp(6), 0); controlBar.addView(shareBtn, shareParams);
+        LinearLayout adminBtn = row(); adminBtn.setGravity(Gravity.CENTER); adminBtn.setContentDescription(t("অ্যাডমিন লগইন", "Admin login"));
+        adminBtn.setBackground(gradient(accent2(), accent3(), accent1(), 999));
+        adminBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
+        TextView adminText = text(t("অ্যাডমিন", "Admin"), 12, true, Color.WHITE); adminText.setGravity(Gravity.CENTER); adminBtn.addView(adminText);
+        adminBtn.setOnClickListener(v -> { pop(adminBtn); showAdminLogin(); });
+        controlBar.addView(adminBtn, new LinearLayout.LayoutParams(0, dp(42), 1));
         hero.addView(controlBar);
         LinearLayout titleRow = row(); titleRow.setGravity(Gravity.CENTER_VERTICAL);
         KodaAvatarView avatar = new KodaAvatarView(this); int avatarSize = (int) (((step >= 1 && step <= 10) ? 44 : (compact() ? 54 : 66)) * getResources().getDisplayMetrics().density); LinearLayout.LayoutParams avatarParams = new LinearLayout.LayoutParams(avatarSize, avatarSize); avatarParams.setMargins(0, 4, 14, 4); avatar.setLayoutParams(avatarParams); titleRow.addView(avatar);
@@ -1208,7 +1214,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.1.0");
+                body.put("app_version", "2.1.1");
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }

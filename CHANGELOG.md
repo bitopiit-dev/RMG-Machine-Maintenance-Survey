@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.1
+
+- Added a visible Admin button in the header for easier admin login access.
+
 ## v2.1.0
 
 - Added an expanded admin interface with dashboard graph, device install count, dated results, question/title/design controls, monitor access, password change, and weekly CSV/PDF reports.
