@@ -1,3 +1,10 @@
+## v2.1.7 - 2026-12-04
+
+- Added optional one-time survey code system for Android and web.
+- Admin can generate one-time codes and turn code requirement on/off from the admin panel.
+- Codes are stored in Firebase as hashes and can be used only once.
+- Updated Firebase RTDB rules draft for `survey_codes` claim protection.
+
 # Changelog
 
 ## v2.1.6

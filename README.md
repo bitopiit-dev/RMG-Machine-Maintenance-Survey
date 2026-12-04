@@ -55,3 +55,8 @@ Copyright © 2026 K A Rahman. All rights reserved. See `LICENSE`.
 - Responsive web version: `web/index.html` (GitHub Pages copy: `docs/index.html`)
 - Works on laptop, desktop, tablet, and mobile browsers with auto-adjust layout.
 - Uses the same Firebase Realtime Database config, responses, and device install endpoints as the Android app.
+
+
+## One-time survey codes
+
+Admin can generate one-time survey codes from the admin panel and turn code requirement on/off. Publish the updated `docs/firebase-rtdb-rules.json` rules in Firebase before enabling codes for staff.

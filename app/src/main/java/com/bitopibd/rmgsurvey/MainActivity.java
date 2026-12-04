@@ -70,15 +70,17 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
     private static final String FIREBASE_WEB_API_KEY = "AIzaSyC9GD3fVsise25yIl0qO4go2WGdNZwf7Ac";
     private static final String FIREBASE_ADMIN_EMAIL = "bitopi.it@gmail.com";
     private static final String FIREBASE_MONITOR_EMAIL = "";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.6/RMG-Machine-Maintenance-Survey-v2.1.6.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.7/RMG-Machine-Maintenance-Survey-v2.1.7.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1nqGGWl2684fnFC7BUQkcfxB/qqqqqq/gF0RH+PAL4Mu+E6vkQNuuNClR7NFigd9WukBA+00yEqEnkRuW/BY9K4CciYKjyDWH+QofToUpEn/9Wp7+ZS4qquWDiU1sW68I1jNjsPlb8DO+nKU5gsg5GjMOHy/xjv08v30Q/0fwkQuqqmpxivZFnrH67FM+OM/Vr+8Zj7MdQIOC3TLHD76mnzKBQIg/nbyWGuxtIKykaMM4McDFYbSsxzU+GmYKHunXWCiXU8LndVUjpqdvQxnLpq8Lw+K7EbE58hvabhq6FTSTLiLWvnHf+AdREVwkY/kHaqBKpwWaLHmNE7rx4+ce/113L4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1v6GGWl26+gfnFC7BUFkcfxB/qqqqqq/gEgxH+PAL4ym+E6vkYX+uNClR/LRigd9WulmA+00yI+FnkRuW/JcdK4CcuYKjyDWH8QofToWpH3/9Wp7+Y64qquWDig1sW68I1otjsPlb8LO/HKU5gsg12jMOHy/ydv08v30QS0fwkQuvvmpxivZGxLH67FM+O8/Vr+8J7TMdSIOvfRLHD76m7iKBQIgj/byWGuxpsKykaMMwKcDFYbSuRzU+GmYKXOnXWCiWEsLndVUj5r5vQxnLxqeLw+K7EaRB8hvabhbWFTSTLiWIvnHf+AceEVwkY/i56qBKpwUvLHmNE7qRo+ce/11GD4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -144,6 +146,8 @@ public class MainActivity extends Activity {
     private EditText bestInput;
     private EditText improveInput;
     private EditText suggestionInput;
+    private EditText codeInput;
+    private String codeText = "";
     private MediaRecorder recorder;
     private MediaPlayer audioPlayer;
     private File audioFile;
@@ -499,7 +503,7 @@ public class MainActivity extends Activity {
     }
 
     private void showSurvey() {
-        step = 0; overall = 0; yearText = ""; unitText = ""; bestText = ""; improveText = ""; suggestionText = ""; periodKey = "JAN_JUN";
+        step = 0; overall = 0; yearText = ""; unitText = ""; bestText = ""; improveText = ""; suggestionText = ""; codeText = ""; periodKey = "JAN_JUN";
         ensureRatingsSize();
         for (int i = 0; i < ratings.length; i++) ratings[i] = -1;
         for (int i = 0; i < problemSelected.length; i++) problemSelected[i] = false;
@@ -778,6 +782,7 @@ public class MainActivity extends Activity {
         info.addView(text(t("নামবিহীন জরিপ। নাম, কর্মী আইডি, লাইন নম্বর, মোবাইল নম্বর বা স্বাক্ষর লিখবেন না।", "Anonymous survey. Do not write name, employee ID, line number, mobile number, or signature."), 14, false, Color.rgb(253, 224, 171)));
         yearInput = input(t("জরিপের বছর (2026)", "Survey year (2026)")); yearInput.setText(yearText); info.addView(yearInput);
         unitInput = input(t("কারখানা/ইউনিট (ঐচ্ছিক)", "Factory/Unit (optional)")); unitInput.setText(unitText); info.addView(unitInput);
+        if (codesRequired()) { codeInput = input(t("একবারের জরিপ কোড", "One-time survey code")); codeInput.setText(codeText); codeInput.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS); info.addView(codeInput); info.addView(text(t("কোডটি একবারই ব্যবহার করা যাবে।", "This code can be used only once."), 13, true, Color.rgb(253, 224, 171))); }
         LinearLayout periodRow = row(); periodRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView leftPeriod = text(t("জানুয়ারি-জুন", "January-June"), 15, true, Color.WHITE); leftPeriod.setGravity(Gravity.END); leftPeriod.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); periodRow.addView(leftPeriod);
         SwitchToggleView periodSwitch = new SwitchToggleView(this, periodKey.equals("JUL_DEC")); periodSwitch.setContentDescription(t("জরিপের সময় বদলান", "Switch survey period")); periodSwitch.setLayoutParams(new LinearLayout.LayoutParams(dp(88), dp(44))); periodSwitch.setOnClickListener(v -> periodSwitch.animateToggle(() -> periodKey = periodKey.equals("JAN_JUN") ? "JUL_DEC" : "JAN_JUN")); periodRow.addView(periodSwitch);
@@ -926,11 +931,106 @@ public class MainActivity extends Activity {
         StringBuilder probs = new StringBuilder(); for (int i = 0; i < problemSelected.length; i++) if (problemSelected[i]) probs.append(problemsBn[i]).append(" | ");
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
         if (recordingAudio) stopRecording();
-        String row = time + "," + clean(yearText) + "," + clean(periodLabel()) + "," + clean(unitText) + "," + scores + "," + total + "," + max + "," + overall + "," + clean(probs.toString()) + "," + clean(bestText) + "," + clean(improveText) + "," + clean(suggestionText);
+        if (codeInput != null) codeText = codeInput.getText().toString();
+        final String scoresText = scores.toString();
+        final String probsText = probs.toString();
+        final int totalScore = total;
+        final int maxScore = max;
+        if (codesRequired()) {
+            String normalized = normalizeCode(codeText);
+            if (normalized.length() < 6) { Toast.makeText(this, t("একবারের জরিপ কোড দিন", "Enter the one-time survey code"), Toast.LENGTH_SHORT).show(); return; }
+            String codeHash = sha256Hex(normalized);
+            Toast.makeText(this, t("কোড যাচাই হচ্ছে...", "Verifying code..."), Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                String result = claimOneTimeCode(codeHash, time);
+                runOnUiThread(() -> {
+                    if ("ok".equals(result)) saveSubmittedRow(time, totalScore, maxScore, scoresText, probsText, codeHash);
+                    else if ("used".equals(result)) Toast.makeText(this, t("এই কোডটি আগেই ব্যবহার হয়েছে", "This code has already been used"), Toast.LENGTH_LONG).show();
+                    else if ("invalid".equals(result)) Toast.makeText(this, t("কোডটি সঠিক নয়", "The code is not valid"), Toast.LENGTH_LONG).show();
+                    else Toast.makeText(this, t("কোড যাচাই হয়নি। ইন্টারনেট চেক করুন", "Code verification failed. Check internet"), Toast.LENGTH_LONG).show();
+                });
+            }).start();
+            return;
+        }
+        saveSubmittedRow(time, totalScore, maxScore, scoresText, probsText, "");
+    }
+
+    private void saveSubmittedRow(String time, int total, int max, String scores, String probs, String codeHash) {
+        String row = time + "," + clean(yearText) + "," + clean(periodLabel()) + "," + clean(unitText) + "," + scores + "," + total + "," + max + "," + overall + "," + clean(probs) + "," + clean(bestText) + "," + clean(improveText) + "," + clean(suggestionText) + "," + clean(codeHash);
         prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putString("pending_rows", row + "\n" + prefs.getString("pending_rows", "")).putBoolean("survey_locked", true).putString("survey_locked_at", time).putString("pending_audio_base64", audioBase64()).putString("pending_audio_name", hasAudio() ? "survey_voice_opinion.m4a" : "").apply();
         syncPendingCentral(false);
         Toast.makeText(this, t("ধন্যবাদ! আপনার মতামত জমা হয়েছে।", "Thank you! Your opinion has been submitted."), Toast.LENGTH_LONG).show();
         showLockedScreen();
+    }
+
+    private boolean codesRequired() { return prefs.getBoolean("codes_required", false); }
+
+    private String normalizeCode(String code) { return code == null ? "" : code.toUpperCase(Locale.US).replaceAll("[^A-Z0-9]", ""); }
+
+    private String sha256Hex(String value) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder out = new StringBuilder();
+            for (byte b : digest) out.append(String.format(Locale.US, "%02x", b));
+            return out.toString();
+        } catch (Exception e) { return ""; }
+    }
+
+    private String claimOneTimeCode(String codeHash, String time) {
+        if (codeHash == null || codeHash.isEmpty()) return "invalid";
+        String url = centralBaseUrl() + "/survey_codes/" + codeHash + ".json";
+        String body = httpGet(url);
+        if (body == null) return "network";
+        if (body.trim().equals("null")) return "invalid";
+        try {
+            JSONObject record = new JSONObject(body);
+            String status = record.optString("status", "");
+            if ("used".equals(status)) return "used";
+            if (!"unused".equals(status)) return "invalid";
+            record.put("status", "used");
+            record.put("used_at", time);
+            record.put("app_version", "2.1.7");
+            return httpPut(url, record.toString()) ? "ok" : "network";
+        } catch (Exception e) { return "network"; }
+    }
+
+    private String randomSurveyCode(SecureRandom random) {
+        String alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        StringBuilder code = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            if (i == 4) code.append('-');
+            code.append(alphabet.charAt(random.nextInt(alphabet.length())));
+        }
+        return code.toString();
+    }
+
+    private void generateOneTimeCodes(int count, TextView output) {
+        int total = Math.max(1, Math.min(500, count));
+        output.setText(t("কোড তৈরি হচ্ছে...", "Generating codes..."));
+        new Thread(() -> {
+            SecureRandom random = new SecureRandom();
+            String batch = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+            String createdAt = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+            ArrayList<String> codes = new ArrayList<>();
+            int failed = 0;
+            for (int i = 0; i < total; i++) {
+                String code = randomSurveyCode(random);
+                String hash = sha256Hex(normalizeCode(code));
+                try {
+                    JSONObject body = new JSONObject();
+                    body.put("status", "unused");
+                    body.put("created_at", createdAt);
+                    body.put("batch", batch);
+                    if (httpPut(adminAuthUrl("/survey_codes/" + hash + ".json"), body.toString())) codes.add(code); else failed++;
+                } catch (Exception e) { failed++; }
+            }
+            final int failedCount = failed;
+            runOnUiThread(() -> {
+                if (codes.isEmpty()) output.setText(t("কোড তৈরি হয়নি। Firebase rules publish ও admin login চেক করুন।", "Codes were not generated. Check Firebase rules publish and admin login."));
+                else output.setText(String.join("\n", codes) + (failedCount > 0 ? "\n" + t("ব্যর্থ: ", "Failed: ") + failedCount : ""));
+                Toast.makeText(this, t("কোড তৈরি হয়েছে: ", "Codes generated: ") + codes.size(), Toast.LENGTH_LONG).show();
+            });
+        }).start();
     }
 
     private void showAdminLogin() {
@@ -1155,6 +1255,23 @@ public class MainActivity extends Activity {
             security.addView(text(t("Firebase Auth নিরাপত্তা", "Firebase Auth Security"), 20, true, Color.WHITE));
             security.addView(text(t("অ্যাডমিন পাসওয়ার্ড Firebase Console থেকে পরিবর্তন করতে হবে। মনিটর read-only access-এর জন্য আলাদা Firebase user লাগবে।", "Change the admin password in Firebase Console. Monitor read-only access needs a separate Firebase user."), 14, false, Color.rgb(203, 213, 225)));
             root.addView(security);
+            LinearLayout codeCard = darkCard();
+            codeCard.addView(text(t("একবারের জরিপ কোড", "One-time Survey Codes"), 20, true, Color.WHITE));
+            codeCard.addView(text(t("কোড চালু করার আগে Firebase rules publish করুন, তারপর কোড তৈরি করে staff দের দিন। প্রতিটি কোড একবারই কাজ করবে।", "Publish Firebase rules first, then generate codes and give them to staff. Each code works only once."), 14, false, Color.rgb(203, 213, 225)));
+            Button codeToggle = primaryButton(codesRequired() ? t("কোড সিস্টেম: চালু", "Code System: ON") : t("কোড সিস্টেম: বন্ধ", "Code System: OFF"));
+            codeToggle.setOnClickListener(v -> { prefs.edit().putBoolean("codes_required", !codesRequired()).apply(); pushSurveyConfig(true); showAdminPanel(); });
+            codeCard.addView(codeToggle);
+            EditText codeCount = input(t("কোড সংখ্যা (50)", "Number of codes (50)")); codeCount.setInputType(android.text.InputType.TYPE_CLASS_NUMBER); codeCount.setText("50"); codeCard.addView(codeCount);
+            TextView generatedCodes = text("", 14, false, Color.rgb(253, 224, 171)); generatedCodes.setTextIsSelectable(true);
+            Button generateCodes = secondaryButton(t("কোড তৈরি করুন", "Generate Codes"));
+            generateCodes.setOnClickListener(v -> {
+                int count = 50;
+                try { count = Integer.parseInt(codeCount.getText().toString().trim()); } catch (Exception ignored) {}
+                generateOneTimeCodes(count, generatedCodes);
+            });
+            codeCard.addView(generateCodes);
+            codeCard.addView(generatedCodes);
+            root.addView(codeCard);
             LinearLayout central = darkCard();
             central.addView(text(t("Central Submit সেটিংস", "Central Submit Settings"), 20, true, Color.WHITE));
             central.addView(text("Pending sync: " + pendingCount, 15, true, Color.rgb(253, 224, 171)));
@@ -1304,7 +1421,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.1.6");
+                body.put("app_version", "2.1.7");
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }
@@ -1318,6 +1435,7 @@ public class MainActivity extends Activity {
             config.put("headline_bn", prefs.getString("custom_headline_bn", "সব প্রশ্ন এক পেজে • স্ক্রল করে উত্তর দিন • শেষে সেভ করলে লক হবে"));
             config.put("headline_en", prefs.getString("custom_headline_en", "All questions on one page • Scroll to answer • Final save locks the survey"));
             config.put("design_preset", designPreset());
+            config.put("codes_required", codesRequired());
             JSONArray arr = new JSONArray();
             for (String[] pair : loadQuestionPairs()) { JSONObject o = new JSONObject(); o.put("bn", pair[0]); o.put("en", pair[1]); arr.put(o); }
             config.put("questions", arr);
@@ -1333,6 +1451,7 @@ public class MainActivity extends Activity {
             if (config.has("headline_bn")) editor.putString("custom_headline_bn", config.optString("headline_bn"));
             if (config.has("headline_en")) editor.putString("custom_headline_en", config.optString("headline_en"));
             if (config.has("design_preset")) editor.putInt("design_preset", config.optInt("design_preset", 0));
+            if (config.has("codes_required")) editor.putBoolean("codes_required", config.optBoolean("codes_required", false));
             if (config.has("questions")) editor.putString("custom_questions_json", config.getJSONArray("questions").toString());
             editor.apply();
             ensureRatingsSize();
@@ -1541,7 +1660,7 @@ public class MainActivity extends Activity {
 
     private String centralJson(String row) {
         String[] p = row.split(",", -1);
-        return "{\"submitted_at\":\"" + json(get(p,0)) + "\",\"survey_year\":\"" + json(get(p,1)) + "\",\"period\":\"" + json(get(p,2)) + "\",\"unit\":\"" + json(get(p,3)) + "\",\"scores\":\"" + json(get(p,4)) + "\",\"total_score\":" + safeInt(get(p,5)) + ",\"max_score\":" + safeInt(get(p,6)) + ",\"overall\":" + safeInt(get(p,7)) + ",\"problems\":\"" + json(get(p,8)) + "\",\"best_area\":\"" + json(get(p,9)) + "\",\"improvement_area\":\"" + json(get(p,10)) + "\",\"suggestion\":\"" + json(get(p,11)) + "\",\"audio_name\":\"" + json(prefs.getString("pending_audio_name", "")) + "\",\"audio_base64\":\"" + prefs.getString("pending_audio_base64", "") + "\"}";
+        return "{\"submitted_at\":\"" + json(get(p,0)) + "\",\"survey_year\":\"" + json(get(p,1)) + "\",\"period\":\"" + json(get(p,2)) + "\",\"unit\":\"" + json(get(p,3)) + "\",\"scores\":\"" + json(get(p,4)) + "\",\"total_score\":" + safeInt(get(p,5)) + ",\"max_score\":" + safeInt(get(p,6)) + ",\"overall\":" + safeInt(get(p,7)) + ",\"problems\":\"" + json(get(p,8)) + "\",\"best_area\":\"" + json(get(p,9)) + "\",\"improvement_area\":\"" + json(get(p,10)) + "\",\"suggestion\":\"" + json(get(p,11)) + "\",\"code_hash\":\"" + json(get(p,12)) + "\",\"audio_name\":\"" + json(prefs.getString("pending_audio_name", "")) + "\",\"audio_base64\":\"" + prefs.getString("pending_audio_base64", "") + "\"}";
     }
     private String get(String[] p, int i) { return i < p.length ? p[i] : ""; }
     private String json(String s) { return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\""); }
