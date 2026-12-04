@@ -1,3 +1,7 @@
+## v2.2.1 - 2026-12-05
+
+- Restored the known-good v2.1.6 Android startup base and re-applied the device period lock with a local admin unlock audit log to fix the keeps-stopping crash.
+
 ## v2.2.0 - 2026-12-05
 
 - Rebuilt the Android app with a safer Java 8 bytecode target and Throwable startup fallback to fix the keeps-stopping crash.

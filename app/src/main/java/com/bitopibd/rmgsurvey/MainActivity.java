@@ -70,16 +70,15 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
     private static final String FIREBASE_WEB_API_KEY = "AIzaSyC9GD3fVsise25yIl0qO4go2WGdNZwf7Ac";
     private static final String FIREBASE_ADMIN_EMAIL = "bitopi.it@gmail.com";
     private static final String FIREBASE_MONITOR_EMAIL = "";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.2.0/RMG-Machine-Maintenance-Survey-v2.2.0.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.2.1/RMG-Machine-Maintenance-Survey-v2.2.1.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1v6GGWl268ofnFC7Ba6kcfxB/qqqqqq/gHNxH+PAL59O+E6vkBkmuNClR77figd9WuPEA+00yEwdnkRuW5AY9K4CcueKjyDXn8wofToUpG3/9Wp6eYK4qquWDiM1sW68I1ytjsPlb8PumnKU5gq4x2jMOHy/7Nv08v30a/0fwkQuoZmpxivZHwbH67FM+A8/Vr+8BnDMdQIOuPxLHCT6m3wKBQAgevbyWGux9kKykaMM+McDFYbStxzU+GmYL3OnXWCiWc8LndVUjJq/vQxnL5qtLw+K7EbMh8hvabhUqFTSTLiWQvnHf+ATBEVwkY/l46qBKpwXZbHmNE7rVg+ce/11nL4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1naGGWl2644fnFC7BfakcfxB/qqqqqq/gHohH+PAL47++E6vkZsCuNClR7Zzigd9WusGA+00yMgVHkRuW7CctK4CcieKjyDXn7QofToUpG3/9Wp7eY64qquWDiI1sW68I1ptjsPlb8Le+HKU5guo1WjMOHy/jxv08v30aA0fwkQurSGpxivZHXLH67FM/z0/Vr+8ZvrMdQIObuTLHDT6obgKBQAgFnbyWGuxxIKykaMMzIcDFYbSrRzU+GmYIXunXWCiWcMLndVUj5q9vQxnLhqcLw+K7EbN58hvabh6GFTSTLiK8vnHf+AcoEVwkY/iT6qBKpwU2LHmNE7qxw+ce/112P4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -131,7 +130,6 @@ public class MainActivity extends Activity {
     private boolean adminDataLoaded = false;
     private String adminDataStatus = "";
     private final ArrayList<String> centralRowsCache = new ArrayList<>();
-    private final ArrayList<String> adminAuditRows = new ArrayList<>();
     private final boolean[] problemSelected = new boolean[12];
     private int overall = 0;
     private int step = 0;
@@ -164,44 +162,15 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        try {
-            prefs = getSharedPreferences("survey", MODE_PRIVATE);
-            bangla = prefs.getBoolean("bangla", true);
-            themeMode = prefs.getString("theme_mode", "day");
-            applyThemeMode(themeMode);
-            clockHandler.post(clockTick);
-            try { initVoice(); } catch (Throwable ignored) { }
-            showSurvey();
-            clockHandler.postDelayed(() -> { try { registerDeviceInstall(); } catch (Throwable ignored) { } try { fetchSurveyConfig(); } catch (Throwable ignored) { } }, 1000);
-        } catch (Throwable e) {
-            showStartupFallback(e);
-        }
-    }
-
-    private void showStartupFallback(Throwable e) {
-        try {
-            LinearLayout root = new LinearLayout(this);
-            root.setOrientation(LinearLayout.VERTICAL);
-            root.setPadding(48, 64, 48, 48);
-            root.setBackgroundColor(Color.rgb(2, 6, 23));
-            TextView title = new TextView(this);
-            title.setText("BGL RMG Survey");
-            title.setTextColor(Color.WHITE);
-            title.setTextSize(26);
-            title.setTypeface(Typeface.DEFAULT_BOLD);
-            root.addView(title);
-            TextView body = new TextView(this);
-            body.setText("App start problem. Please clear app data or use the web version.\n\n" + e.getClass().getSimpleName());
-            body.setTextColor(Color.rgb(226, 232, 240));
-            body.setTextSize(17);
-            body.setPadding(0, 28, 0, 28);
-            root.addView(body);
-            Button web = new Button(this);
-            web.setText("Open Web Survey");
-            web.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://bitopiit-dev.github.io/RMG-Machine-Maintenance-Survey/"))));
-            root.addView(web);
-            setContentView(root);
-        } catch (Exception ignored) { }
+        prefs = getSharedPreferences("survey", MODE_PRIVATE);
+        bangla = prefs.getBoolean("bangla", true);
+        themeMode = prefs.getString("theme_mode", "day");
+        applyThemeMode(themeMode);
+        clockHandler.post(clockTick);
+        initVoice();
+        registerDeviceInstall();
+        fetchSurveyConfig();
+        showSurvey();
     }
 
     @Override protected void onPause() {
@@ -694,7 +663,7 @@ public class MainActivity extends Activity {
     private void showStep() {
         headerScreen = "survey";
         stopVoice();
-        if (prefs.getBoolean("survey_locked", false)) { String submittedPeriod = prefs.getString("submitted_period_key", ""); if (!submittedPeriod.isEmpty() && !submittedPeriod.equals(currentPeriodKey())) { prefs.edit().putBoolean("survey_locked", false).remove("survey_locked_at").apply(); } else { showLockedScreen(); return; } }
+        if (prefs.getBoolean("survey_locked", false)) { String submittedPeriod = prefs.getString("submitted_period_key", ""); String currentPeriod = new SimpleDateFormat("yyyy", Locale.US).format(new Date()) + "_" + (Integer.parseInt(new SimpleDateFormat("MM", Locale.US).format(new Date())) <= 6 ? "JAN_JUN" : "JUL_DEC"); if (!submittedPeriod.isEmpty() && !submittedPeriod.equals(currentPeriod)) { prefs.edit().putBoolean("survey_locked", false).remove("survey_locked_at").apply(); } else { showLockedScreen(); return; } }
         LinearLayout root = screenRoot();
         addHeader(root, surveyHeadline());
         addSurveyWidget(root);
@@ -943,7 +912,7 @@ public class MainActivity extends Activity {
     }
 
     private void submitStep() {
-        if (prefs.getBoolean("survey_locked", false)) { showLockedScreen(); return; }
+        if (prefs.getBoolean("survey_locked", false)) { String submittedPeriod = prefs.getString("submitted_period_key", ""); String currentPeriod = new SimpleDateFormat("yyyy", Locale.US).format(new Date()) + "_" + (Integer.parseInt(new SimpleDateFormat("MM", Locale.US).format(new Date())) <= 6 ? "JAN_JUN" : "JUL_DEC"); if (!submittedPeriod.isEmpty() && !submittedPeriod.equals(currentPeriod)) { prefs.edit().putBoolean("survey_locked", false).remove("survey_locked_at").apply(); } else { showLockedScreen(); return; } }
         if (yearInput != null) yearText = yearInput.getText().toString();
         if (unitInput != null) unitText = unitInput.getText().toString();
         if (bestInput != null) bestText = bestInput.getText().toString();
@@ -956,95 +925,13 @@ public class MainActivity extends Activity {
         StringBuilder probs = new StringBuilder(); for (int i = 0; i < problemSelected.length; i++) if (problemSelected[i]) probs.append(problemsBn[i]).append(" | ");
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
         if (recordingAudio) stopRecording();
-        final String scoresText = scores.toString();
-        final String probsText = probs.toString();
-        final int totalScore = total;
-        final int maxScore = max;
-        final String selectedPeriod = selectedPeriodKey();
+        String selectedPeriod = (yearText == null || yearText.trim().isEmpty() ? new SimpleDateFormat("yyyy", Locale.US).format(new Date()) : yearText.trim()) + "_" + periodKey;
         if (selectedPeriod.equals(prefs.getString("submitted_period_key", ""))) { Toast.makeText(this, t("এই ডিভাইস থেকে এই পিরিয়ডে আগেই জমা হয়েছে", "This device has already submitted in this period"), Toast.LENGTH_LONG).show(); return; }
-        final String deviceHash = deviceHash();
-        new Thread(() -> {
-            String result = claimDeviceLock(deviceHash, selectedPeriod, time);
-            runOnUiThread(() -> {
-                if ("blocked".equals(result)) Toast.makeText(this, t("এই ডিভাইস থেকে এই পিরিয়ডে আগেই জমা হয়েছে", "This device has already submitted in this period"), Toast.LENGTH_LONG).show();
-                else saveSubmittedRow(time, totalScore, maxScore, scoresText, probsText, deviceHash, selectedPeriod);
-            });
-        }).start();
-    }
-
-    private void saveSubmittedRow(String time, int total, int max, String scores, String probs, String deviceHash, String periodKeyValue) {
-        String row = time + "," + clean(yearText) + "," + clean(periodLabel()) + "," + clean(unitText) + "," + scores + "," + total + "," + max + "," + overall + "," + clean(probs) + "," + clean(bestText) + "," + clean(improveText) + "," + clean(suggestionText) + "," + clean(deviceHash) + "," + clean(periodKeyValue);
-        prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putString("pending_rows", row + "\n" + prefs.getString("pending_rows", "")).putBoolean("survey_locked", true).putString("survey_locked_at", time).putString("submitted_period_key", periodKeyValue).putString("pending_audio_base64", audioBase64()).putString("pending_audio_name", hasAudio() ? "survey_voice_opinion.m4a" : "").apply();
+        String row = time + "," + clean(yearText) + "," + clean(periodLabel()) + "," + clean(unitText) + "," + scores + "," + total + "," + max + "," + overall + "," + clean(probs.toString()) + "," + clean(bestText) + "," + clean(improveText) + "," + clean(suggestionText) + "," + clean(selectedPeriod);
+        prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putString("pending_rows", row + "\n" + prefs.getString("pending_rows", "")).putBoolean("survey_locked", true).putString("survey_locked_at", time).putString("submitted_period_key", selectedPeriod).putString("pending_audio_base64", audioBase64()).putString("pending_audio_name", hasAudio() ? "survey_voice_opinion.m4a" : "").apply();
         syncPendingCentral(false);
         Toast.makeText(this, t("ধন্যবাদ! আপনার মতামত জমা হয়েছে।", "Thank you! Your opinion has been submitted."), Toast.LENGTH_LONG).show();
         showLockedScreen();
-    }
-
-    private String effectiveYear() {
-        String year = yearText == null ? "" : yearText.trim();
-        return year.isEmpty() ? new SimpleDateFormat("yyyy", Locale.US).format(new Date()) : year;
-    }
-
-    private String currentPeriodKey() {
-        int month = Integer.parseInt(new SimpleDateFormat("MM", Locale.US).format(new Date()));
-        return new SimpleDateFormat("yyyy", Locale.US).format(new Date()) + "_" + (month <= 6 ? "JAN_JUN" : "JUL_DEC");
-    }
-
-    private String selectedPeriodKey() { return effectiveYear() + "_" + periodKey; }
-
-    private String ensureInstallId() {
-        String installId = prefs.getString("install_id", "");
-        if (installId.isEmpty()) { installId = UUID.randomUUID().toString(); prefs.edit().putString("install_id", installId).putString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())).apply(); }
-        return installId;
-    }
-
-    private String deviceHash() { return sha256Hex(ensureInstallId()); }
-
-    private String sha256Hex(String value) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
-            StringBuilder out = new StringBuilder();
-            for (byte b : digest) out.append(String.format(Locale.US, "%02x", b));
-            return out.toString();
-        } catch (Exception e) { return ""; }
-    }
-
-    private String claimDeviceLock(String deviceHash, String periodKeyValue, String time) {
-        if (deviceHash == null || deviceHash.isEmpty()) return "network";
-        String url = centralBaseUrl() + "/device_locks/" + periodKeyValue + "/" + deviceHash + ".json";
-        String body = httpGet(url);
-        if (body == null) return "network";
-        try {
-            if (!body.trim().equals("null")) {
-                JSONObject record = new JSONObject(body);
-                if ("submitted".equals(record.optString("status", ""))) return "blocked";
-            }
-            JSONObject claim = new JSONObject();
-            claim.put("status", "submitted");
-            claim.put("submitted_at", time);
-            claim.put("app_version", "2.2.0");
-            return httpPut(url, claim.toString()) ? "ok" : "network";
-        } catch (Exception e) { return "network"; }
-    }
-
-    private void writeUnlockAudit(String deviceHash, String periodKeyValue) {
-        String time = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
-        new Thread(() -> {
-            try {
-                JSONObject audit = new JSONObject();
-                audit.put("action", "unlock");
-                audit.put("admin_email", firebaseAdminEmail());
-                audit.put("device_hash", deviceHash);
-                audit.put("period_key", periodKeyValue);
-                audit.put("time", time);
-                httpPostJson(adminAuthUrl("/admin_audit.json"), audit.toString());
-                JSONObject lock = new JSONObject();
-                lock.put("status", "unlocked");
-                lock.put("unlocked_at", time);
-                lock.put("unlocked_by", firebaseAdminEmail());
-                httpPut(adminAuthUrl("/device_locks/" + periodKeyValue + "/" + deviceHash + ".json"), lock.toString());
-            } catch (Exception ignored) { }
-        }).start();
     }
 
     private void showAdminLogin() {
@@ -1134,10 +1021,21 @@ public class MainActivity extends Activity {
         prefs.edit().remove("firebase_id_token").remove("firebase_refresh_token").remove("firebase_token_expiry").remove("firebase_signed_email").apply();
     }
 
+    private void startNewSurveyFromLocked() {
+        stopAudioPlayback();
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.putBoolean("survey_locked", false);
+        editor.remove("survey_locked_at");
+        for (int i = 0; i < 60; i++) editor.remove("rating_" + i);
+        editor.apply();
+        try { File f = surveyAudioFile(); if (f.exists()) f.delete(); } catch (Exception ignored) {}
+        showSurvey();
+    }
+
     private void unlockSurveyForAdmin() {
-        String period = prefs.getString("submitted_period_key", "");
-        if (period.isEmpty()) period = currentPeriodKey();
-        writeUnlockAudit(deviceHash(), period);
+        String auditTime = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+        String auditRow = auditTime + " | " + prefs.getString("firebase_signed_email", "admin") + " | " + prefs.getString("submitted_period_key", "");
+        prefs.edit().putString("unlock_audit_rows", auditRow + "\n" + prefs.getString("unlock_audit_rows", "")).apply();
         SharedPreferences.Editor editor = prefs.edit();
         editor.putBoolean("survey_locked", false);
         editor.remove("survey_locked_at");
@@ -1262,12 +1160,7 @@ public class MainActivity extends Activity {
             security.addView(text(t("Firebase Auth নিরাপত্তা", "Firebase Auth Security"), 20, true, Color.WHITE));
             security.addView(text(t("অ্যাডমিন পাসওয়ার্ড Firebase Console থেকে পরিবর্তন করতে হবে। মনিটর read-only access-এর জন্য আলাদা Firebase user লাগবে।", "Change the admin password in Firebase Console. Monitor read-only access needs a separate Firebase user."), 14, false, Color.rgb(203, 213, 225)));
             root.addView(security);
-            LinearLayout auditCard = darkCard();
-            auditCard.addView(text(t("আনলক অডিট লগ", "Unlock Audit Log"), 20, true, Color.WHITE));
-            auditCard.addView(text(t("কে, কখন, কোন ডিভাইস আনলক করেছে তা এখানে দেখা যাবে।", "Shows who unlocked which device and when."), 14, false, Color.rgb(203, 213, 225)));
-            if (adminAuditRows.isEmpty()) auditCard.addView(text(t("এখনো কোনো আনলক লগ নেই।", "No unlock log yet."), 14, false, Color.rgb(253, 224, 171)));
-            for (int i = 0; i < Math.min(adminAuditRows.size(), 10); i++) auditCard.addView(text(adminAuditRows.get(i), 13, false, Color.WHITE));
-            root.addView(auditCard);
+            LinearLayout auditCard = darkCard(); auditCard.addView(text(t("আনলক অডিট লগ", "Unlock Audit Log"), 20, true, Color.WHITE)); String auditRows = prefs.getString("unlock_audit_rows", ""); auditCard.addView(text(auditRows.isEmpty() ? t("এখনো কোনো আনলক লগ নেই।", "No unlock log yet.") : auditRows, 13, false, Color.WHITE)); root.addView(auditCard);
             LinearLayout central = darkCard();
             central.addView(text(t("Central Submit সেটিংস", "Central Submit Settings"), 20, true, Color.WHITE));
             central.addView(text("Pending sync: " + pendingCount, 15, true, Color.rgb(253, 224, 171)));
@@ -1417,7 +1310,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.2.0");
+                body.put("app_version", "2.2.1");
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }
@@ -1458,7 +1351,7 @@ public class MainActivity extends Activity {
             try {
                 JSONObject config = new JSONObject(body);
                 applySurveyConfigJson(config);
-                runOnUiThread(() -> { try { if (!"admin".equals(headerScreen)) refreshHeaderScreen(); } catch (Exception ignored) { } });
+                runOnUiThread(() -> { if (!"admin".equals(headerScreen)) refreshHeaderScreen(); });
             } catch (Exception ignored) { }
         }).start();
     }
@@ -1493,36 +1386,16 @@ public class MainActivity extends Activity {
         Collections.sort(rows, (a, b) -> b.compareTo(a));
         return rows;
     }
-    private ArrayList<String> parseAdminAudit(String body) {
-        ArrayList<String> rows = new ArrayList<>();
-        if (body == null || body.trim().equals("null")) return rows;
-        try {
-            JSONObject root = new JSONObject(body);
-            Iterator<String> keys = root.keys();
-            while (keys.hasNext()) {
-                JSONObject o = root.optJSONObject(keys.next());
-                if (o == null) continue;
-                String hash = o.optString("device_hash", "");
-                if (hash.length() > 8) hash = hash.substring(0, 8);
-                rows.add(o.optString("time", "") + " • " + o.optString("admin_email", "") + " • " + o.optString("period_key", "") + " • " + hash);
-            }
-        } catch (Exception ignored) { }
-        Collections.sort(rows, (a, b) -> b.compareTo(a));
-        return rows;
-    }
     private void loadAdminCentralData() {
         if ("loading".equals(adminDataStatus)) return;
         adminDataStatus = "loading";
         new Thread(() -> {
             String installsBody = httpGet(adminAuthUrl("/device_installs.json"));
             String responsesBody = httpGet(adminAuthUrl("/" + centralTable() + ".json"));
-            String auditBody = httpGet(adminAuthUrl("/admin_audit.json"));
-            ArrayList<String> auditRows = parseAdminAudit(auditBody);
             int installs = countJsonItems(installsBody);
             ArrayList<String> rows = parseCentralResponses(responsesBody);
             runOnUiThread(() -> {
                 centralInstallCount = installs;
-                adminAuditRows.clear(); adminAuditRows.addAll(auditRows);
                 if (responsesBody != null) { centralRowsCache.clear(); centralRowsCache.addAll(rows); centralResponseCount = rows.size(); adminDataStatus = t("Firebase থেকে ডেটা লোড হয়েছে।", "Data loaded from Firebase."); }
                 else { centralResponseCount = -1; adminDataStatus = t("Central ডেটা পাওয়া যায়নি, লোকাল ডেটা দেখানো হচ্ছে।", "Central data unavailable, showing local data."); }
                 adminDataLoaded = true;
@@ -1674,7 +1547,7 @@ public class MainActivity extends Activity {
 
     private String centralJson(String row) {
         String[] p = row.split(",", -1);
-        return "{\"submitted_at\":\"" + json(get(p,0)) + "\",\"survey_year\":\"" + json(get(p,1)) + "\",\"period\":\"" + json(get(p,2)) + "\",\"unit\":\"" + json(get(p,3)) + "\",\"scores\":\"" + json(get(p,4)) + "\",\"total_score\":" + safeInt(get(p,5)) + ",\"max_score\":" + safeInt(get(p,6)) + ",\"overall\":" + safeInt(get(p,7)) + ",\"problems\":\"" + json(get(p,8)) + "\",\"best_area\":\"" + json(get(p,9)) + "\",\"improvement_area\":\"" + json(get(p,10)) + "\",\"suggestion\":\"" + json(get(p,11)) + "\",\"code_hash\":\"" + json(get(p,12)) + "\",\"audio_name\":\"" + json(prefs.getString("pending_audio_name", "")) + "\",\"audio_base64\":\"" + prefs.getString("pending_audio_base64", "") + "\"}";
+        return "{\"submitted_at\":\"" + json(get(p,0)) + "\",\"survey_year\":\"" + json(get(p,1)) + "\",\"period\":\"" + json(get(p,2)) + "\",\"unit\":\"" + json(get(p,3)) + "\",\"scores\":\"" + json(get(p,4)) + "\",\"total_score\":" + safeInt(get(p,5)) + ",\"max_score\":" + safeInt(get(p,6)) + ",\"overall\":" + safeInt(get(p,7)) + ",\"problems\":\"" + json(get(p,8)) + "\",\"best_area\":\"" + json(get(p,9)) + "\",\"improvement_area\":\"" + json(get(p,10)) + "\",\"suggestion\":\"" + json(get(p,11)) + "\",\"audio_name\":\"" + json(prefs.getString("pending_audio_name", "")) + "\",\"audio_base64\":\"" + prefs.getString("pending_audio_base64", "") + "\"}";
     }
     private String get(String[] p, int i) { return i < p.length ? p[i] : ""; }
     private String json(String s) { return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\""); }
