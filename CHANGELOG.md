@@ -1,3 +1,8 @@
+## v2.1.9 - 2026-12-05
+
+- Fixed app startup crash handling with a safe fallback screen.
+- Delayed device install registration and config fetch until after the first screen loads.
+
 ## v2.1.8 - 2026-12-04
 
 - Removed the one-time code system.

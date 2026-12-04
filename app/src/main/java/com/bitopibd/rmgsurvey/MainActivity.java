@@ -78,9 +78,9 @@ public class MainActivity extends Activity {
     private static final String FIREBASE_WEB_API_KEY = "AIzaSyC9GD3fVsise25yIl0qO4go2WGdNZwf7Ac";
     private static final String FIREBASE_ADMIN_EMAIL = "bitopi.it@gmail.com";
     private static final String FIREBASE_MONITOR_EMAIL = "";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.8/RMG-Machine-Maintenance-Survey-v2.1.8.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.9/RMG-Machine-Maintenance-Survey-v2.1.9.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1n6GGWl268gfnFC7BZikcfxB/qqqqqq/gFrRH+PAL5Fe+E6vkKuCuNClRztligd9WuWZA+00yE4VnkRuW/GU9K4CcuYKjyDWH/QofToVpFn/9Wp6eZa4qquWDiI1sW68I1xNjsPlb8POunKU5guwxmjMOHy/gvv08v30Sh0fwkQupjmpxivZGSLH67FM+Es/Vr+8Rr7MdRIO7PzLHCb6+TBKBQIgN3byWGux1gKykaMM1IcDFYbSpTzU+GmYI3OnXWCiWscLndVUj5r9vQxnLhqeLw+K7Eaqh8hvabhD+FTSTLiDSvnHf+AUpEVwkY/mD6qBKpwVw7HmNE7qXg+ce/112D4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1vaGGWl264wfnFC7BcCkcfxB/qqqqqq/gFOBH+PAL4Du+E6vkSmmuNClRzPJigd9Wu1bA+00yModHkRuW9EQtK4CciYKjyDWH4wofToVpFn/9Wp7eZq4qquWDiM1sW68I1qNjsPlb8L+2HKU5gqg1GjMOHy/4Tv08v30Se0fwkQuqoGpxivZG1bH67FM/3k/Vr+8JjTMdRIOOuRLHDb6w/RKBQIgW/byWGux5MKykaMM4McDFYbSvzzU+GmYLXunXWCiWssLndVUjJr/vQxnL5qvLw+K7Ear58hvabhtSFTSTLif+vnHf+AbAEVwkY/ho6qBKpwWfrHmNE7rzw+ce/11nH4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -165,15 +165,44 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences("survey", MODE_PRIVATE);
-        bangla = prefs.getBoolean("bangla", true);
-        themeMode = prefs.getString("theme_mode", "day");
-        applyThemeMode(themeMode);
-        clockHandler.post(clockTick);
-        initVoice();
-        registerDeviceInstall();
-        fetchSurveyConfig();
-        showSurvey();
+        try {
+            prefs = getSharedPreferences("survey", MODE_PRIVATE);
+            bangla = prefs.getBoolean("bangla", true);
+            themeMode = prefs.getString("theme_mode", "day");
+            applyThemeMode(themeMode);
+            clockHandler.post(clockTick);
+            try { initVoice(); } catch (Exception ignored) { }
+            showSurvey();
+            clockHandler.postDelayed(() -> { try { registerDeviceInstall(); } catch (Exception ignored) { } try { fetchSurveyConfig(); } catch (Exception ignored) { } }, 1000);
+        } catch (Exception e) {
+            showStartupFallback(e);
+        }
+    }
+
+    private void showStartupFallback(Exception e) {
+        try {
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setPadding(48, 64, 48, 48);
+            root.setBackgroundColor(Color.rgb(2, 6, 23));
+            TextView title = new TextView(this);
+            title.setText("BGL RMG Survey");
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(26);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            root.addView(title);
+            TextView body = new TextView(this);
+            body.setText("App start problem. Please clear app data or use the web version.\n\n" + e.getClass().getSimpleName());
+            body.setTextColor(Color.rgb(226, 232, 240));
+            body.setTextSize(17);
+            body.setPadding(0, 28, 0, 28);
+            root.addView(body);
+            Button web = new Button(this);
+            web.setText("Open Web Survey");
+            web.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://bitopiit-dev.github.io/RMG-Machine-Maintenance-Survey/"))));
+            root.addView(web);
+            setContentView(root);
+        } catch (Exception ignored) { }
     }
 
     @Override protected void onPause() {
@@ -994,7 +1023,7 @@ public class MainActivity extends Activity {
             JSONObject claim = new JSONObject();
             claim.put("status", "submitted");
             claim.put("submitted_at", time);
-            claim.put("app_version", "2.1.8");
+            claim.put("app_version", "2.1.9");
             return httpPut(url, claim.toString()) ? "ok" : "network";
         } catch (Exception e) { return "network"; }
     }
@@ -1389,7 +1418,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.1.8");
+                body.put("app_version", "2.1.9");
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }
@@ -1430,7 +1459,7 @@ public class MainActivity extends Activity {
             try {
                 JSONObject config = new JSONObject(body);
                 applySurveyConfigJson(config);
-                runOnUiThread(() -> { if (!"admin".equals(headerScreen)) refreshHeaderScreen(); });
+                runOnUiThread(() -> { try { if (!"admin".equals(headerScreen)) refreshHeaderScreen(); } catch (Exception ignored) { } });
             } catch (Exception ignored) { }
         }).start();
     }
