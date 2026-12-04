@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.6
+
+- Added a Start New Survey button on the locked screen so the next person can start a fresh survey on the same phone/browser without admin login.
+
 ## v2.1.5
 
 - Fixed the v2.1.4 APK install compatibility metadata so Android accepts the update on current phones.
