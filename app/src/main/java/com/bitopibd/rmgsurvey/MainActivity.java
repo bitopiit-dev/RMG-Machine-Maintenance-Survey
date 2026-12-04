@@ -61,7 +61,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.UUID;
-import java.security.MessageDigest;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.io.OutputStream;
@@ -74,9 +73,12 @@ import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.2/RMG-Machine-Maintenance-Survey-v2.1.2.apk";
+    private static final String FIREBASE_WEB_API_KEY = "AIzaSyC9GD3fVsise25yIl0qO4go2WGdNZwf7Ac";
+    private static final String FIREBASE_ADMIN_EMAIL = "bitopi.it@gmail.com";
+    private static final String FIREBASE_MONITOR_EMAIL = "";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.3/RMG-Machine-Maintenance-Survey-v2.1.3.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1vKGGWl264ofnFC7BRwkcfxB/qqqqqq/gFRBH+PAL5Ke+E6vkIFKuNClR7vpigd9WuHDA+00yM6MHkRuW9DctK4CcuYKjyDWH5wofToUpEn/9Wp6+Zi4qquWDiQ1sW68I14NjsPlb8H+mHKU5gow9mjMOHy/pfv08v30QA0fwkQuphGpxivZFA7H67FM/9E/Vr+8BrTMdQIO3WxLHC76oLjKBQIgkvbyWGuxhkKykaMM1IcDFYbSqRzU+GmYJnOnXWCiXUMLndVUjZqfvQxnLxqNLw+K7EbFh8hvabhEWFTSTLiX6vnHf+AS4EVwkY/jsaqBKpwV1bHmNE7qVo+ce/11mP4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1nqGGWl2684fnFC7BUQkcfxB/qqqqqq/gF0RH+PAL4Mu+E6vkQNuuNClR7NFigd9WukBA+00yEqEnkRuW/BY9K4CciYKjyDWH+QofToUpEn/9Wp7+ZS4qquWDiU1sW68I1jNjsPlb8DO+nKU5gsg5GjMOHy/xjv08v30Q/0fwkQuqqmpxivZFnrH67FM+OM/Vr+8Zj7MdQIOC3TLHD76mnzKBQIg/nbyWGuxtIKykaMM4McDFYbSsxzU+GmYKHunXWCiXU8LndVUjpqdvQxnLpq8Lw+K7EbE58hvabhq6FTSTLiLWvnHf+AdREVwkY/kHaqBKpwWaLHmNE7rx4+ce/113L4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -120,6 +122,9 @@ public class MainActivity extends Activity {
     };
     private int[] ratings = new int[10];
     private String adminRole = "admin";
+    private String adminIdToken = "";
+    private String adminRefreshToken = "";
+    private long adminTokenExpiryMs = 0;
     private int centralInstallCount = -1;
     private int centralResponseCount = -1;
     private boolean adminDataLoaded = false;
@@ -938,37 +943,80 @@ public class MainActivity extends Activity {
         root.addView(hero);
         LinearLayout login = darkCard();
         login.addView(text(t("অ্যাডমিন / মনিটর লগইন", "Admin / Monitor Login"), 22, true, Color.WHITE));
-        login.addView(text(t("অ্যাডমিন পাসওয়ার্ড অথবা মনিটর কোড দিন", "Enter admin password or monitor code"), 14, false, Color.rgb(253, 224, 171)));
-        EditText pin = input(t("পাসওয়ার্ড / কোড দিন", "Enter password / code")); pin.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); login.addView(pin);
+        login.addView(text(t("Firebase অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিন", "Enter Firebase admin email and password"), 14, false, Color.rgb(253, 224, 171)));
+        EditText email = input(t("অ্যাডমিন ইমেইল", "Admin email")); email.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS); login.addView(email);
+        EditText pin = input(t("পাসওয়ার্ড দিন", "Enter password")); pin.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); login.addView(pin);
         root.addView(login);
         root.addView(spacer());
         Button enter = primaryButton(t("ড্যাশবোর্ডে ঢুকুন", "Enter Dashboard"));
-        enter.setOnClickListener(v -> {
-            String value = pin.getText().toString().trim();
-            if (adminPasswordMatches(value)) { adminRole = "admin"; showAdminPanel(); }
-            else if (monitorPasswordMatches(value)) { adminRole = "monitor"; showAdminPanel(); }
-            else Toast.makeText(this, t("ভুল পাসওয়ার্ড / কোড", "Wrong password / code"), Toast.LENGTH_SHORT).show();
-        });
+        enter.setOnClickListener(v -> firebaseAdminSignIn(email.getText().toString().trim(), pin.getText().toString()));
         root.addView(enter);
         Button back = secondaryButton(t("জরিপে ফিরুন", "Back to Survey")); back.setOnClickListener(v -> showStep()); root.addView(back);
     }
 
-    private String hashPassword(String value) {
+    private String firebaseApiKey() {
+        String saved = prefs.getString("firebase_api_key", "").trim();
+        return saved.isEmpty() ? FIREBASE_WEB_API_KEY : saved;
+    }
+    private String firebaseAdminEmail() {
+        String saved = prefs.getString("firebase_admin_email", "").trim();
+        return saved.isEmpty() ? FIREBASE_ADMIN_EMAIL : saved;
+    }
+    private String firebaseMonitorEmail() {
+        String saved = prefs.getString("firebase_monitor_email", "").trim();
+        return saved.isEmpty() ? FIREBASE_MONITOR_EMAIL : saved;
+    }
+    private void firebaseAdminSignIn(String email, String password) {
+        String apiKey = firebaseApiKey();
+        String adminEmail = firebaseAdminEmail();
+        if (apiKey.isEmpty() || adminEmail.isEmpty()) { Toast.makeText(this, t("Firebase Auth সেটআপ বাকি আছে", "Firebase Auth setup is pending"), Toast.LENGTH_SHORT).show(); return; }
+        if (email.isEmpty() || password.isEmpty()) { Toast.makeText(this, t("ইমেইল ও পাসওয়ার্ড দিন", "Enter email and password"), Toast.LENGTH_SHORT).show(); return; }
+        new Thread(() -> {
+            try {
+                JSONObject body = new JSONObject();
+                body.put("email", email); body.put("password", password); body.put("returnSecureToken", true);
+                String response = httpPostJson("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + apiKey, body.toString());
+                if (response == null) throw new Exception("sign-in failed");
+                JSONObject json = new JSONObject(response);
+                String signedEmail = json.optString("email", email);
+                String role = signedEmail.equalsIgnoreCase(adminEmail) ? "admin" : (!firebaseMonitorEmail().isEmpty() && signedEmail.equalsIgnoreCase(firebaseMonitorEmail()) ? "monitor" : "");
+                if (role.isEmpty()) throw new Exception("not authorized");
+                adminIdToken = json.optString("idToken", "");
+                adminRefreshToken = json.optString("refreshToken", "");
+                adminTokenExpiryMs = System.currentTimeMillis() + Math.max(60, json.optLong("expiresIn", 3600) - 60) * 1000L;
+                prefs.edit().putString("firebase_id_token", adminIdToken).putString("firebase_refresh_token", adminRefreshToken).putLong("firebase_token_expiry", adminTokenExpiryMs).putString("firebase_signed_email", signedEmail).apply();
+                runOnUiThread(() -> { adminRole = role; adminDataLoaded = false; adminDataStatus = ""; showAdminPanel(); });
+            } catch (Exception e) {
+                runOnUiThread(() -> Toast.makeText(this, t("লগইন ব্যর্থ হয়েছে", "Login failed"), Toast.LENGTH_SHORT).show());
+            }
+        }).start();
+    }
+    private boolean ensureAdminToken() {
+        if (adminIdToken.isEmpty()) { adminIdToken = prefs.getString("firebase_id_token", ""); adminRefreshToken = prefs.getString("firebase_refresh_token", ""); adminTokenExpiryMs = prefs.getLong("firebase_token_expiry", 0); }
+        if (!adminIdToken.isEmpty() && System.currentTimeMillis() < adminTokenExpiryMs) return true;
+        String apiKey = firebaseApiKey();
+        if (apiKey.isEmpty() || adminRefreshToken.isEmpty()) return false;
         try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(("BGL_RMG_SURVEY:" + value).getBytes(StandardCharsets.UTF_8));
-            StringBuilder out = new StringBuilder();
-            for (byte b : hash) out.append(String.format(Locale.US, "%02x", b));
-            return out.toString();
-        } catch (Exception e) { return value; }
+            String body = "grant_type=refresh_token&refresh_token=" + java.net.URLEncoder.encode(adminRefreshToken, "UTF-8");
+            String response = httpPostForm("https://securetoken.googleapis.com/v1/token?key=" + apiKey, body);
+            if (response == null) return false;
+            JSONObject json = new JSONObject(response);
+            adminIdToken = json.optString("id_token", "");
+            String nextRefresh = json.optString("refresh_token", "");
+            if (!nextRefresh.isEmpty()) adminRefreshToken = nextRefresh;
+            adminTokenExpiryMs = System.currentTimeMillis() + Math.max(60, json.optLong("expires_in", 3600) - 60) * 1000L;
+            prefs.edit().putString("firebase_id_token", adminIdToken).putString("firebase_refresh_token", adminRefreshToken).putLong("firebase_token_expiry", adminTokenExpiryMs).apply();
+            return !adminIdToken.isEmpty();
+        } catch (Exception e) { return false; }
     }
-    private boolean adminPasswordMatches(String value) {
-        String savedHash = prefs.getString("admin_password_hash", "");
-        if (!savedHash.isEmpty()) return savedHash.equals(hashPassword(value));
-        return value.equals(prefs.getString("admin_pin", "1234"));
+    private String adminAuthUrl(String path) {
+        String url = centralBaseUrl() + path;
+        if (ensureAdminToken()) url += "?auth=" + adminIdToken;
+        return url;
     }
-    private boolean monitorPasswordMatches(String value) {
-        return prefs.getBoolean("monitor_enabled", false) && prefs.getString("monitor_password_hash", "").equals(hashPassword(value));
+    private void clearAdminAuth() {
+        adminRole = ""; adminIdToken = ""; adminRefreshToken = ""; adminTokenExpiryMs = 0;
+        prefs.edit().remove("firebase_id_token").remove("firebase_refresh_token").remove("firebase_token_expiry").remove("firebase_signed_email").apply();
     }
 
     private void unlockSurveyForAdmin() {
@@ -1006,7 +1054,7 @@ public class MainActivity extends Activity {
         root.addView(hero);
         LinearLayout adminActions = row();
         Button backToUser = secondaryButton(t("ইউজার ইন্টারফেসে ফিরুন", "Back to User Interface")); backToUser.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); backToUser.setOnClickListener(v -> showStep()); adminActions.addView(backToUser);
-        Button logout = primaryButton(t("লগআউট", "Logout")); logout.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); logout.setOnClickListener(v -> { adminRole = ""; adminDataLoaded = false; adminDataStatus = ""; Toast.makeText(this, t("লগআউট হয়েছে", "Logged out"), Toast.LENGTH_SHORT).show(); showStep(); }); adminActions.addView(logout);
+        Button logout = primaryButton(t("লগআউট", "Logout")); logout.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1)); logout.setOnClickListener(v -> { clearAdminAuth(); adminDataLoaded = false; adminDataStatus = ""; Toast.makeText(this, t("লগআউট হয়েছে", "Logged out"), Toast.LENGTH_SHORT).show(); showStep(); }); adminActions.addView(logout);
         root.addView(adminActions);
         LinearLayout stats = row();
         stats.addView(statBox(t("ইনস্টল ডিভাইস", "Installed Devices"), centralInstallCount >= 0 ? String.valueOf(centralInstallCount) : t("লোড হচ্ছে", "Loading")));
@@ -1092,20 +1140,8 @@ public class MainActivity extends Activity {
             }
             root.addView(design);
             LinearLayout security = darkCard();
-            security.addView(text(t("পাসওয়ার্ড ও মনিটর", "Password & Monitor"), 20, true, Color.WHITE));
-            EditText currentPass = input(t("বর্তমান অ্যাডমিন পাসওয়ার্ড", "Current admin password")); currentPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); security.addView(currentPass);
-            EditText newPass = input(t("নতুন অ্যাডমিন পাসওয়ার্ড", "New admin password")); newPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); security.addView(newPass);
-            EditText confirmPass = input(t("নতুন পাসওয়ার্ড আবার দিন", "Confirm new password")); confirmPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); security.addView(confirmPass);
-            Button changePass = primaryButton(t("পাসওয়ার্ড পরিবর্তন করুন", "Change Password")); changePass.setOnClickListener(v -> {
-                String next = newPass.getText().toString().trim();
-                if (!adminPasswordMatches(currentPass.getText().toString().trim())) { Toast.makeText(this, t("বর্তমান পাসওয়ার্ড ভুল", "Current password is wrong"), Toast.LENGTH_SHORT).show(); return; }
-                if (next.length() < 4 || !next.equals(confirmPass.getText().toString().trim())) { Toast.makeText(this, t("নতুন পাসওয়ার্ড মিলছে না", "New password does not match"), Toast.LENGTH_SHORT).show(); return; }
-                prefs.edit().putString("admin_password_hash", hashPassword(next)).remove("admin_pin").apply();
-                Toast.makeText(this, t("পাসওয়ার্ড পরিবর্তন হয়েছে", "Password changed"), Toast.LENGTH_SHORT).show();
-            }); security.addView(changePass);
-            EditText monitorCode = input(t("মনিটর কোড সেট করুন", "Set monitor code")); monitorCode.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD); security.addView(monitorCode);
-            Button makeMonitor = secondaryButton(t("মনিটর চালু / কোড সেভ করুন", "Enable Monitor / Save Code")); makeMonitor.setOnClickListener(v -> { String code = monitorCode.getText().toString().trim(); if (code.length() < 4) { Toast.makeText(this, t("মনিটর কোড কমপক্ষে ৪ অক্ষর দিন", "Monitor code must be at least 4 characters"), Toast.LENGTH_SHORT).show(); return; } prefs.edit().putString("monitor_password_hash", hashPassword(code)).putBoolean("monitor_enabled", true).apply(); Toast.makeText(this, t("মনিটর কোড সেভ হয়েছে", "Monitor code saved"), Toast.LENGTH_SHORT).show(); }); security.addView(makeMonitor);
-            Button disableMonitor = secondaryButton(t("মনিটর বন্ধ করুন", "Disable Monitor")); disableMonitor.setOnClickListener(v -> { prefs.edit().putBoolean("monitor_enabled", false).apply(); Toast.makeText(this, t("মনিটর বন্ধ হয়েছে", "Monitor disabled"), Toast.LENGTH_SHORT).show(); }); security.addView(disableMonitor);
+            security.addView(text(t("Firebase Auth নিরাপত্তা", "Firebase Auth Security"), 20, true, Color.WHITE));
+            security.addView(text(t("অ্যাডমিন পাসওয়ার্ড Firebase Console থেকে পরিবর্তন করতে হবে। মনিটর read-only access-এর জন্য আলাদা Firebase user লাগবে।", "Change the admin password in Firebase Console. Monitor read-only access needs a separate Firebase user."), 14, false, Color.rgb(203, 213, 225)));
             root.addView(security);
             LinearLayout central = darkCard();
             central.addView(text(t("Central Submit সেটিংস", "Central Submit Settings"), 20, true, Color.WHITE));
@@ -1122,7 +1158,7 @@ public class MainActivity extends Activity {
             root.addView(text(t("মনিটর শুধু ড্যাশবোর্ড, ফলাফল ও রিপোর্ট দেখতে পারবে।", "Monitor can view dashboard, results and reports only."), 14, false, Color.rgb(203, 213, 225)));
         }
         Button back = secondaryButton(t("ইউজার ইন্টারফেসে ফিরুন", "Back to User Interface")); back.setOnClickListener(v -> showStep()); root.addView(back);
-        Button logoutBottom = primaryButton(t("লগআউট করে ইউজার ইন্টারফেসে ফিরুন", "Logout & Back to User Interface")); logoutBottom.setOnClickListener(v -> { adminRole = ""; adminDataLoaded = false; adminDataStatus = ""; showStep(); }); root.addView(logoutBottom);
+        Button logoutBottom = primaryButton(t("লগআউট করে ইউজার ইন্টারফেসে ফিরুন", "Logout & Back to User Interface")); logoutBottom.setOnClickListener(v -> { clearAdminAuth(); adminDataLoaded = false; adminDataStatus = ""; showStep(); }); root.addView(logoutBottom);
     }
 
     private ArrayList<String> localRows() {
@@ -1210,6 +1246,43 @@ public class MainActivity extends Activity {
             return code >= 200 && code < 300;
         } catch (Exception e) { return false; } finally { if (conn != null) conn.disconnect(); }
     }
+    private String httpPostJson(String urlText, String json) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlText);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST"); conn.setConnectTimeout(10000); conn.setReadTimeout(10000); conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json");
+            byte[] body = json.getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = conn.getOutputStream()) { os.write(body); }
+            int code = conn.getResponseCode();
+            InputStream stream = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
+            if (stream == null) return null;
+            try (InputStream in = stream; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[4096]; int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+                return code >= 200 && code < 300 ? out.toString("UTF-8") : null;
+            }
+        } catch (Exception e) { return null; } finally { if (conn != null) conn.disconnect(); }
+    }
+    private String httpPostForm(String urlText, String form) {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(urlText);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST"); conn.setConnectTimeout(10000); conn.setReadTimeout(10000); conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+            byte[] body = form.getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = conn.getOutputStream()) { os.write(body); }
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[4096]; int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+                return out.toString("UTF-8");
+            }
+        } catch (Exception e) { return null; } finally { if (conn != null) conn.disconnect(); }
+    }
     private void registerDeviceInstall() {
         String installId = prefs.getString("install_id", "");
         if (installId.isEmpty()) { installId = UUID.randomUUID().toString(); prefs.edit().putString("install_id", installId).putString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())).apply(); }
@@ -1219,7 +1292,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.1.2");
+                body.put("app_version", "2.1.3");
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }
@@ -1266,7 +1339,7 @@ public class MainActivity extends Activity {
     }
     private void pushSurveyConfig(boolean showToast) {
         new Thread(() -> {
-            boolean ok = httpPut(centralBaseUrl() + "/survey_config.json", surveyConfigJson().toString());
+            boolean ok = httpPut(adminAuthUrl("/survey_config.json"), surveyConfigJson().toString());
             if (showToast) runOnUiThread(() -> Toast.makeText(this, ok ? t("Central config sync হয়েছে", "Central config synced") : t("Local save হয়েছে, central sync হয়নি", "Saved locally, central sync failed"), Toast.LENGTH_SHORT).show());
         }).start();
     }
@@ -1299,8 +1372,8 @@ public class MainActivity extends Activity {
         if ("loading".equals(adminDataStatus)) return;
         adminDataStatus = "loading";
         new Thread(() -> {
-            String installsBody = httpGet(centralBaseUrl() + "/device_installs.json");
-            String responsesBody = httpGet(centralBaseUrl() + "/" + centralTable() + ".json");
+            String installsBody = httpGet(adminAuthUrl("/device_installs.json"));
+            String responsesBody = httpGet(adminAuthUrl("/" + centralTable() + ".json"));
             int installs = countJsonItems(installsBody);
             ArrayList<String> rows = parseCentralResponses(responsesBody);
             runOnUiThread(() -> {

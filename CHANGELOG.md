@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.1.3 (built locally, not released)
+
+- Replaced local/default admin password login with Firebase Auth email/password admin login.
+- Admin central reads and survey-config writes now use Firebase Auth tokens.
+- Removed local password-change and monitor-code controls; admin password changes belong in Firebase Console.
+- Added draft RTDB rules for admin-only central reads and survey-config writes; publish them together with the v2.1.3 app/web release.
+
 ## v2.1.2
 
 - Added admin Logout and Back to User Interface controls in the app and web admin dashboard.
