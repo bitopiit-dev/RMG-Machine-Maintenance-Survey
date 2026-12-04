@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.1.4 web fix (prepared, not live)
+
+- Added a bottom Logout & Back to User Interface button in the web admin dashboard so logout is visible after scrolling.
+- Added web audio-opinion recording in the comments section with record, play, and delete controls; recorded audio is included in central submit.
+
 ## v2.1.3 (built locally, not released)
 
 - Replaced local/default admin password login with Firebase Auth email/password admin login.
