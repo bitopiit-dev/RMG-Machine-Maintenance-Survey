@@ -1,3 +1,11 @@
+## v2.1.8 - 2026-12-04
+
+- Removed the one-time code system.
+- Added device/browser period lock: one submission per device/browser per survey period.
+- Repeat submissions in the same period are blocked.
+- Admin unlock now writes an audit log with admin, time, period, and device hash.
+- Updated Firebase RTDB rules draft for `device_locks` and `admin_audit`.
+
 ## v2.1.7 - 2026-12-04
 
 - Added optional one-time survey code system for Android and web.
