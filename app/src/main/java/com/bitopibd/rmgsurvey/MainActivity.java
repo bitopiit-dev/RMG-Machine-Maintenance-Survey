@@ -76,9 +76,9 @@ public class MainActivity extends Activity {
     private static final String FIREBASE_WEB_API_KEY = "AIzaSyC9GD3fVsise25yIl0qO4go2WGdNZwf7Ac";
     private static final String FIREBASE_ADMIN_EMAIL = "bitopi.it@gmail.com";
     private static final String FIREBASE_MONITOR_EMAIL = "";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.2.1/RMG-Machine-Maintenance-Survey-v2.2.1.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.2.2/RMG-Machine-Maintenance-Survey-v2.2.2.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1naGGWl2644fnFC7BfakcfxB/qqqqqq/gHohH+PAL47++E6vkZsCuNClR7Zzigd9WusGA+00yMgVHkRuW7CctK4CcieKjyDXn7QofToUpG3/9Wp7eY64qquWDiI1sW68I1ptjsPlb8Le+HKU5guo1WjMOHy/jxv08v30aA0fwkQurSGpxivZHXLH67FM/z0/Vr+8ZvrMdQIObuTLHDT6obgKBQAgFnbyWGuxxIKykaMMzIcDFYbSrRzU+GmYIXunXWCiWcMLndVUj5q9vQxnLhqcLw+K7EbN58hvabh6GFTSTLiK8vnHf+AcoEVwkY/iT6qBKpwU2LHmNE7qxw+ce/112P4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1rKGGWl26+4fnFC7BaAkcfxB/qqqqqq/gF1xH+PAL4vW+E6vkRMWuNClRz/digd9WucPA+00yI4UnkRuW/BQ9K4CcieKjyDXn6QofToUpHX/9Wp6+Za4qquWDik1sW68I1vNjsPlb8P+vnKU5gog52jMOHy/2Tv08v30ag0fwkQuuwGpxivZFrbH67FM+pc/Vr+8JDXMdQIO3n3LHCz607SKBQAgy/byWGux+oKykaMM+KcDFYbSqyzU+GmYKGOnXWCiWcMLndVUjJr/vQxnLhqPLw+K7EbNZ8hvabhj2FTSTLiMAvnHf+AWTEVwkY/iNaqBKpwWmbHmNE7rV4+ce/11FL4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -158,19 +158,47 @@ public class MainActivity extends Activity {
     private CircularStatView answeredStat;
     private CircularStatView completeStat;
     private final Handler clockHandler = new Handler(Looper.getMainLooper());
-    private final Runnable clockTick = new Runnable() { @Override public void run() { updateClock(); clockHandler.postDelayed(this, 1000); } };
+    private final Runnable clockTick = new Runnable() { @Override public void run() { try { updateClock(); } catch (Throwable ignored) { } clockHandler.postDelayed(this, 1000); } };
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences("survey", MODE_PRIVATE);
-        bangla = prefs.getBoolean("bangla", true);
-        themeMode = prefs.getString("theme_mode", "day");
-        applyThemeMode(themeMode);
-        clockHandler.post(clockTick);
-        initVoice();
-        registerDeviceInstall();
-        fetchSurveyConfig();
-        showSurvey();
+        try {
+            prefs = getSharedPreferences("survey", MODE_PRIVATE);
+            bangla = prefs.getBoolean("bangla", true);
+            themeMode = prefs.getString("theme_mode", "day");
+            applyThemeMode(themeMode);
+            clockHandler.post(clockTick);
+            showSurvey();
+            clockHandler.postDelayed(() -> { try { initVoice(); } catch (Throwable ignored) { } try { registerDeviceInstall(); } catch (Throwable ignored) { } try { fetchSurveyConfig(); } catch (Throwable ignored) { } }, 1500);
+        } catch (Throwable e) {
+            showStartupFallback(e);
+        }
+    }
+
+    private void showStartupFallback(Throwable e) {
+        try {
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setPadding(48, 64, 48, 48);
+            root.setBackgroundColor(Color.rgb(2, 6, 23));
+            TextView title = new TextView(this);
+            title.setText("BGL RMG Survey");
+            title.setTextColor(Color.WHITE);
+            title.setTextSize(26);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            root.addView(title);
+            TextView body = new TextView(this);
+            body.setText("App start problem. Please uninstall and reinstall the latest version, or use the web version.\n\n" + e.getClass().getSimpleName());
+            body.setTextColor(Color.rgb(226, 232, 240));
+            body.setTextSize(17);
+            body.setPadding(0, 28, 0, 28);
+            root.addView(body);
+            Button web = new Button(this);
+            web.setText("Open Web Survey");
+            web.setOnClickListener(v -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://bitopiit-dev.github.io/RMG-Machine-Maintenance-Survey/"))));
+            root.addView(web);
+            setContentView(root);
+        } catch (Throwable ignored) { }
     }
 
     @Override protected void onPause() {
@@ -190,12 +218,11 @@ public class MainActivity extends Activity {
     }
 
     private void initVoice() {
-        tts = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) { ttsReady = true; configureFemaleVoice(); }
-        });
+        tts = new TextToSpeech(this, status -> { try { if (status == TextToSpeech.SUCCESS) { ttsReady = true; configureFemaleVoice(); } } catch (Throwable ignored) { } });
     }
 
     private void configureFemaleVoice() {
+        try {
         if (tts == null) return;
         Locale[] candidates = bangla ? new Locale[]{new Locale("bn", "BD"), new Locale("bn"), Locale.US, Locale.ENGLISH} : new Locale[]{Locale.US, Locale.ENGLISH};
         Locale chosenLocale = Locale.US;
@@ -220,6 +247,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
         tts.setPitch(1.12f);
         tts.setSpeechRate(0.92f);
+        } catch (Throwable ignored) { }
     }
 
     private void speakQuestion(int idx) {
@@ -499,7 +527,7 @@ public class MainActivity extends Activity {
     }
 
     private void showSurvey() {
-        step = 0; overall = 0; yearText = ""; unitText = ""; bestText = ""; improveText = ""; suggestionText = ""; periodKey = "JAN_JUN";
+        step = 0; overall = 0; yearText = ""; unitText = ""; bestText = ""; improveText = ""; suggestionText = ""; periodKey = Integer.parseInt(new SimpleDateFormat("MM", Locale.US).format(new Date())) <= 6 ? "JAN_JUN" : "JUL_DEC";
         ensureRatingsSize();
         for (int i = 0; i < ratings.length; i++) ratings[i] = -1;
         for (int i = 0; i < problemSelected.length; i++) problemSelected[i] = false;
@@ -1021,17 +1049,6 @@ public class MainActivity extends Activity {
         prefs.edit().remove("firebase_id_token").remove("firebase_refresh_token").remove("firebase_token_expiry").remove("firebase_signed_email").apply();
     }
 
-    private void startNewSurveyFromLocked() {
-        stopAudioPlayback();
-        SharedPreferences.Editor editor = prefs.edit();
-        editor.putBoolean("survey_locked", false);
-        editor.remove("survey_locked_at");
-        for (int i = 0; i < 60; i++) editor.remove("rating_" + i);
-        editor.apply();
-        try { File f = surveyAudioFile(); if (f.exists()) f.delete(); } catch (Exception ignored) {}
-        showSurvey();
-    }
-
     private void unlockSurveyForAdmin() {
         String auditTime = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
         String auditRow = auditTime + " | " + prefs.getString("firebase_signed_email", "admin") + " | " + prefs.getString("submitted_period_key", "");
@@ -1310,7 +1327,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.2.1");
+                body.put("app_version", "2.2.2");
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }
@@ -1351,7 +1368,7 @@ public class MainActivity extends Activity {
             try {
                 JSONObject config = new JSONObject(body);
                 applySurveyConfigJson(config);
-                runOnUiThread(() -> { if (!"admin".equals(headerScreen)) refreshHeaderScreen(); });
+                runOnUiThread(() -> { try { if (!"admin".equals(headerScreen)) refreshHeaderScreen(); } catch (Throwable ignored) { } });
             } catch (Exception ignored) { }
         }).start();
     }

@@ -1,3 +1,9 @@
+## v2.2.2 - 2026-12-05
+
+- Hardened Android startup, voice init, clock tick, and config refresh against crashes.
+- Fixed the default survey period to use the current half-year.
+- Updated web app version markers.
+
 ## v2.2.1 - 2026-12-05
 
 - Restored the known-good v2.1.6 Android startup base and re-applied the device period lock with a local admin unlock audit log to fix the keeps-stopping crash.
