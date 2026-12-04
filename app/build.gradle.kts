@@ -15,7 +15,7 @@ val releaseSigningProps: Properties? = if (signingPropsFile.exists()) {
 android {
     namespace = "com.bitopibd.rmgsurvey"
     compileSdk = 35
-    defaultConfig { applicationId = "com.bitopibd.rmgsurvey.bgl"; minSdk = 24; targetSdk = 35; versionCode = 48; versionName = "2.1.3" }
+    defaultConfig { applicationId = "com.bitopibd.rmgsurvey.bgl"; minSdk = 24; targetSdk = 35; versionCode = 49; versionName = "2.1.4" }
     signingConfigs {
         releaseSigningProps?.let { props ->
             create("release") {

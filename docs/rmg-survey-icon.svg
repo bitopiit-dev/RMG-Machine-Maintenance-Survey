@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="80 30 220 220">
+  <rect x="80" y="30" width="220" height="220" fill="#2F4BDB"/>
+  <circle cx="268" cy="62" r="58" fill="#3A5BF0"/>
+  <rect x="100" y="44" width="180" height="62" rx="20" fill="#FFFFFF"/>
+  <path d="M128 104 L121 120 L148 104 Z" fill="#FFFFFF"/>
+  <circle cx="142" cy="75" r="14" fill="#FF5A5F"/>
+  <circle cx="137" cy="71" r="2.2" fill="#1E2A78"/>
+  <circle cx="147" cy="71" r="2.2" fill="#1E2A78"/>
+  <path d="M136 82 Q142 77 148 82" fill="none" stroke="#1E2A78" stroke-width="2.3" stroke-linecap="round"/>
+  <circle cx="188" cy="75" r="14" fill="#FFC93C"/>
+  <circle cx="183" cy="71" r="2.2" fill="#1E2A78"/>
+  <circle cx="193" cy="71" r="2.2" fill="#1E2A78"/>
+  <line x1="182" y1="81" x2="194" y2="81" stroke="#1E2A78" stroke-width="2.3" stroke-linecap="round"/>
+  <circle cx="236" cy="75" r="22" fill="none" stroke="#2EC27E" stroke-width="2.3"/>
+  <circle cx="236" cy="75" r="17" fill="#2EC27E"/>
+  <circle cx="230" cy="70" r="2.2" fill="#1E2A78"/>
+  <circle cx="242" cy="70" r="2.2" fill="#1E2A78"/>
+  <path d="M229 79 Q236 87 243 79" fill="none" stroke="#1E2A78" stroke-width="2.3" stroke-linecap="round"/>
+  <rect x="182" y="116" width="11" height="11" rx="2" fill="#FF5A5F"/>
+  <rect x="130" y="127" width="130" height="22" rx="10" fill="#FFFFFF"/>
+  <rect x="232" y="137" width="28" height="50" rx="6" fill="#FFFFFF"/>
+  <rect x="132" y="147" width="16" height="20" rx="3" fill="#FFFFFF"/>
+  <line x1="140" y1="167" x2="140" y2="178" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="264" cy="150" r="11" fill="#FFC93C"/>
+  <circle cx="264" cy="150" r="3.5" fill="#2F4BDB"/>
+  <rect x="110" y="184" width="160" height="14" rx="5" fill="#FFFFFF"/>
+  <line x1="124" y1="191" x2="158" y2="191" stroke="#2EC27E" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 5"/>
+  <text x="190" y="232" text-anchor="middle" fill="#FFFFFF" font-family="Poppins, Arial, sans-serif" font-weight="700" font-size="24">RMG Survey</text>
+</svg>

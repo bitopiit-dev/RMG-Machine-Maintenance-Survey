@@ -1,7 +1,8 @@
 # Changelog
 
-## v2.1.4 web fix (prepared, not live)
+## v2.1.4
 
+- Set the new RMG Survey launcher icon with the sewing machine, rating faces, and RMG Survey text.
 - Added a bottom Logout & Back to User Interface button in the web admin dashboard so logout is visible after scrolling.
 - Added web audio-opinion recording in the comments section with record, play, and delete controls; recorded audio is included in central submit.
 
