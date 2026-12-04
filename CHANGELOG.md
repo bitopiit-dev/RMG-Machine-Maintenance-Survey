@@ -1,3 +1,7 @@
+## v2.2.0 - 2026-12-05
+
+- Rebuilt the Android app with a safer Java 8 bytecode target and Throwable startup fallback to fix the keeps-stopping crash.
+
 ## v2.1.9 - 2026-12-05
 
 - Fixed app startup crash handling with a safe fallback screen.

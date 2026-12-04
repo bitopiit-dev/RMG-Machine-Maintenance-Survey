@@ -71,16 +71,15 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 
 public class MainActivity extends Activity {
     private static final String DEFAULT_RTDB_URL = "https://rmg-maintenance-survey-default-rtdb.asia-southeast1.firebasedatabase.app";
     private static final String FIREBASE_WEB_API_KEY = "AIzaSyC9GD3fVsise25yIl0qO4go2WGdNZwf7Ac";
     private static final String FIREBASE_ADMIN_EMAIL = "bitopi.it@gmail.com";
     private static final String FIREBASE_MONITOR_EMAIL = "";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.1.9/RMG-Machine-Maintenance-Survey-v2.1.9.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.2.0/RMG-Machine-Maintenance-Survey-v2.2.0.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1vaGGWl264wfnFC7BcCkcfxB/qqqqqq/gFOBH+PAL4Du+E6vkSmmuNClRzPJigd9Wu1bA+00yModHkRuW9EQtK4CciYKjyDWH4wofToVpFn/9Wp7eZq4qquWDiM1sW68I1qNjsPlb8L+2HKU5gqg1GjMOHy/4Tv08v30Se0fwkQuqoGpxivZG1bH67FM/3k/Vr+8JjTMdRIOOuRLHDb6w/RKBQIgW/byWGux5MKykaMM4McDFYbSvzzU+GmYLXunXWCiWssLndVUjJr/vQxnL5qvLw+K7Ear58hvabhtSFTSTLif+vnHf+AbAEVwkY/ho6qBKpwWfrHmNE7rzw+ce/11nH4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1v6GGWl268ofnFC7Ba6kcfxB/qqqqqq/gHNxH+PAL59O+E6vkBkmuNClR77figd9WuPEA+00yEwdnkRuW5AY9K4CcueKjyDXn8wofToUpG3/9Wp6eYK4qquWDiM1sW68I1ytjsPlb8PumnKU5gq4x2jMOHy/7Nv08v30a/0fwkQuoZmpxivZHwbH67FM+A8/Vr+8BnDMdQIOuPxLHCT6m3wKBQAgevbyWGux9kKykaMM+McDFYbStxzU+GmYL3OnXWCiWc8LndVUjJq/vQxnL5qtLw+K7EbMh8hvabhUqFTSTLiWQvnHf+ATBEVwkY/l46qBKpwXZbHmNE7rVg+ce/11nL4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
@@ -171,15 +170,15 @@ public class MainActivity extends Activity {
             themeMode = prefs.getString("theme_mode", "day");
             applyThemeMode(themeMode);
             clockHandler.post(clockTick);
-            try { initVoice(); } catch (Exception ignored) { }
+            try { initVoice(); } catch (Throwable ignored) { }
             showSurvey();
-            clockHandler.postDelayed(() -> { try { registerDeviceInstall(); } catch (Exception ignored) { } try { fetchSurveyConfig(); } catch (Exception ignored) { } }, 1000);
-        } catch (Exception e) {
+            clockHandler.postDelayed(() -> { try { registerDeviceInstall(); } catch (Throwable ignored) { } try { fetchSurveyConfig(); } catch (Throwable ignored) { } }, 1000);
+        } catch (Throwable e) {
             showStartupFallback(e);
         }
     }
 
-    private void showStartupFallback(Exception e) {
+    private void showStartupFallback(Throwable e) {
         try {
             LinearLayout root = new LinearLayout(this);
             root.setOrientation(LinearLayout.VERTICAL);
@@ -1023,7 +1022,7 @@ public class MainActivity extends Activity {
             JSONObject claim = new JSONObject();
             claim.put("status", "submitted");
             claim.put("submitted_at", time);
-            claim.put("app_version", "2.1.9");
+            claim.put("app_version", "2.2.0");
             return httpPut(url, claim.toString()) ? "ok" : "network";
         } catch (Exception e) { return "network"; }
     }
@@ -1418,7 +1417,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.1.9");
+                body.put("app_version", "2.2.0");
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }
