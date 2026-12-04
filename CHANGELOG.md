@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.5
+
+- Fixed the v2.1.4 APK install compatibility metadata so Android accepts the update on current phones.
+
 ## v2.1.4
 
 - Set the new RMG Survey launcher icon with the sewing machine, rating faces, and RMG Survey text.
