@@ -121,7 +121,8 @@ public class MainActivity extends Activity {
         "Safety/machine safety problem", "Communication/coordination problem", "Maintenance work quality is not satisfactory", "No significant problem"
     };
     private int[] ratings = new int[10];
-    private String adminRole = "admin";
+    private String adminRole = "";
+    private final java.util.concurrent.atomic.AtomicBoolean syncing = new java.util.concurrent.atomic.AtomicBoolean(false);
     private String adminIdToken = "";
     private String adminRefreshToken = "";
     private long adminTokenExpiryMs = 0;
@@ -169,7 +170,7 @@ public class MainActivity extends Activity {
             applyThemeMode(themeMode);
             clockHandler.post(clockTick);
             showSurvey();
-            clockHandler.postDelayed(() -> { try { initVoice(); } catch (Throwable ignored) { } try { registerDeviceInstall(); } catch (Throwable ignored) { } try { fetchSurveyConfig(); } catch (Throwable ignored) { } }, 1500);
+            clockHandler.postDelayed(() -> { try { initVoice(); } catch (Throwable ignored) { } try { registerDeviceInstall(); } catch (Throwable ignored) { } try { fetchSurveyConfig(); } catch (Throwable ignored) { } try { syncPendingCentral(false); } catch (Throwable ignored) { } }, 1500);
         } catch (Throwable e) {
             showStartupFallback(e);
         }
@@ -214,10 +215,12 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (tts != null) { tts.stop(); tts.shutdown(); }
+        clockHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
 
     private void initVoice() {
+        if (tts != null) return;
         tts = new TextToSpeech(this, status -> { try { if (status == TextToSpeech.SUCCESS) { ttsReady = true; configureFemaleVoice(); } } catch (Throwable ignored) { } });
     }
 
@@ -516,14 +519,87 @@ public class MainActivity extends Activity {
         prefs.edit().remove("pending_audio_base64").remove("pending_audio_name").apply();
         updateAudioStatus();
     }
-    private String audioBase64() {
-        File f = surveyAudioFile();
-        if (!f.exists() || f.length() == 0) return "";
-        try (FileInputStream in = new FileInputStream(f)) {
-            byte[] bytes = new byte[(int) f.length()]; int read = in.read(bytes);
-            if (read <= 0) return "";
-            return Base64.encodeToString(bytes, 0, read, Base64.NO_WRAP);
+
+    // ===== Period lock (C2 fix) =====
+    private String currentPeriodKey() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return c.get(java.util.Calendar.YEAR) + "_" + (c.get(java.util.Calendar.MONTH) < 6 ? "JAN_JUN" : "JUL_DEC");
+    }
+    private boolean isLockedForCurrentPeriod() {
+        String submitted = prefs.getString("submitted_period_key", "");
+        if (submitted.isEmpty()) {
+            if (prefs.getBoolean("survey_locked", false)) prefs.edit().putBoolean("survey_locked", false).apply();
+            return false;
+        }
+        if (submitted.equals(currentPeriodKey())) return true;
+        prefs.edit().putBoolean("survey_locked", false).remove("survey_locked_at").remove("submitted_period_key").apply();
+        return false;
+    }
+    private String appVersion() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "unknown"; }
+    }
+    private void clearSurveyState() {
+        overall = 0; yearText = ""; unitText = ""; bestText = ""; improveText = ""; suggestionText = "";
+        ensureRatingsSize(); Arrays.fill(ratings, -1);
+        Arrays.fill(problemSelected, false);
+        File f = surveyAudioFile(); if (f.exists()) f.delete();
+    }
+
+    // ===== Per-submission audio + pending queue (C3 fix) =====
+    private File pendingAudioDir() { File d = new File(getFilesDir(), "pending_audio"); if (!d.exists()) d.mkdirs(); return d; }
+    private String moveAudioToPending(String id) {
+        File src = surveyAudioFile();
+        if (!src.exists() || src.length() == 0) return "";
+        File dst = new File(pendingAudioDir(), id + ".m4a");
+        if (!src.renameTo(dst)) {
+            try (FileInputStream in = new FileInputStream(src); FileOutputStream out = new FileOutputStream(dst)) {
+                byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            } catch (Exception e) { src.delete(); return ""; }
+            src.delete();
+        }
+        return dst.getName();
+    }
+    private String fileBase64(File f) {
+        if (f == null || !f.exists() || f.length() == 0) return "";
+        try (FileInputStream in = new FileInputStream(f); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] b = new byte[8192]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
         } catch (Exception e) { return ""; }
+    }
+    private synchronized JSONArray loadQueue() {
+        try {
+            JSONArray q = new JSONArray(prefs.getString("pending_queue", "[]"));
+            String legacy = prefs.getString("pending_rows", "");
+            if (!legacy.trim().isEmpty()) {
+                String[] lines = legacy.trim().split("\n");
+                String legacyAudio = prefs.getString("pending_audio_base64", "");
+                for (String line : lines) {
+                    if (line.trim().isEmpty()) continue;
+                    String id = UUID.randomUUID().toString();
+                    JSONObject o = new JSONObject(); o.put("id", id); o.put("row", line); o.put("audio", "");
+                    if (lines.length == 1 && !legacyAudio.isEmpty()) {
+                        try {
+                            File f = new File(pendingAudioDir(), id + ".m4a");
+                            try (FileOutputStream out = new FileOutputStream(f)) { out.write(Base64.decode(legacyAudio, Base64.NO_WRAP)); }
+                            o.put("audio", f.getName());
+                        } catch (Exception ignored) { }
+                    }
+                    q.put(o);
+                }
+                prefs.edit().putString("pending_queue", q.toString()).remove("pending_rows").remove("pending_audio_base64").remove("pending_audio_name").apply();
+            }
+            return q;
+        } catch (Exception e) { return new JSONArray(); }
+    }
+    private synchronized void saveQueue(JSONArray q) { prefs.edit().putString("pending_queue", q.toString()).apply(); }
+    private synchronized void enqueuePending(String id, String row, String audioName) {
+        JSONArray q = loadQueue();
+        try { JSONObject o = new JSONObject(); o.put("id", id); o.put("row", row); o.put("audio", audioName); q.put(o); } catch (Exception ignored) { }
+        saveQueue(q);
+    }
+    private synchronized int pendingCount() { return loadQueue().length(); }
+    private synchronized void logRejected(String row) {
+        prefs.edit().putString("sync_rejected_rows", row + "\n" + prefs.getString("sync_rejected_rows", "")).apply();
     }
 
     private void showSurvey() {
@@ -691,7 +767,7 @@ public class MainActivity extends Activity {
     private void showStep() {
         headerScreen = "survey";
         stopVoice();
-        if (prefs.getBoolean("survey_locked", false)) { String submittedPeriod = prefs.getString("submitted_period_key", ""); String currentPeriod = new SimpleDateFormat("yyyy", Locale.US).format(new Date()) + "_" + (Integer.parseInt(new SimpleDateFormat("MM", Locale.US).format(new Date())) <= 6 ? "JAN_JUN" : "JUL_DEC"); if (!submittedPeriod.isEmpty() && !submittedPeriod.equals(currentPeriod)) { prefs.edit().putBoolean("survey_locked", false).remove("survey_locked_at").apply(); } else { showLockedScreen(); return; } }
+        if (isLockedForCurrentPeriod()) { showLockedScreen(); return; }
         LinearLayout root = screenRoot();
         addHeader(root, surveyHeadline());
         addSurveyWidget(root);
@@ -940,23 +1016,29 @@ public class MainActivity extends Activity {
     }
 
     private void submitStep() {
-        if (prefs.getBoolean("survey_locked", false)) { String submittedPeriod = prefs.getString("submitted_period_key", ""); String currentPeriod = new SimpleDateFormat("yyyy", Locale.US).format(new Date()) + "_" + (Integer.parseInt(new SimpleDateFormat("MM", Locale.US).format(new Date())) <= 6 ? "JAN_JUN" : "JUL_DEC"); if (!submittedPeriod.isEmpty() && !submittedPeriod.equals(currentPeriod)) { prefs.edit().putBoolean("survey_locked", false).remove("survey_locked_at").apply(); } else { showLockedScreen(); return; } }
-        if (yearInput != null) yearText = yearInput.getText().toString();
-        if (unitInput != null) unitText = unitInput.getText().toString();
-        if (bestInput != null) bestText = bestInput.getText().toString();
-        if (improveInput != null) improveText = improveInput.getText().toString();
-        if (suggestionInput != null) suggestionText = suggestionInput.getText().toString();
+        if (isLockedForCurrentPeriod()) { showLockedScreen(); return; }
+        saveCurrentInputs();
         ensureRatingsSize();
         int total = 0, max = 0; StringBuilder scores = new StringBuilder();
-        for (int r : ratings) { if (r == -1) { Toast.makeText(this, t("সব প্রশ্নে মূল্যায়ন দিন", "Please rate all questions"), Toast.LENGTH_SHORT).show(); return; } scores.append(r == 0 ? "N/A" : r).append(";"); if (r > 0) { total += r; max += 5; } }
+        for (int r : ratings) {
+            if (r == -1) { Toast.makeText(this, t("সব প্রশ্নে মূল্যায়ন দিন", "Please rate all questions"), Toast.LENGTH_SHORT).show(); return; }
+            scores.append(r == 0 ? "N/A" : String.valueOf(r)).append(";");
+            if (r > 0) { total += r; max += 5; }
+        }
         if (overall == 0) { Toast.makeText(this, t("সামগ্রিক সন্তুষ্টি নির্বাচন করুন", "Please select overall satisfaction"), Toast.LENGTH_SHORT).show(); return; }
+        String yearTrim = yearText == null ? "" : yearText.trim();
+        if (!yearTrim.isEmpty() && !yearTrim.matches("20\\d{2}")) { Toast.makeText(this, t("সঠিক বছর দিন (যেমন 2026)", "Enter a valid year (e.g. 2026)"), Toast.LENGTH_SHORT).show(); return; }
+        if (yearTrim.isEmpty()) yearTrim = new SimpleDateFormat("yyyy", Locale.US).format(new Date());
+        String lockKey = currentPeriodKey();
         StringBuilder probs = new StringBuilder(); for (int i = 0; i < problemSelected.length; i++) if (problemSelected[i]) probs.append(problemsBn[i]).append(" | ");
         String time = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
         if (recordingAudio) stopRecording();
-        String selectedPeriod = (yearText == null || yearText.trim().isEmpty() ? new SimpleDateFormat("yyyy", Locale.US).format(new Date()) : yearText.trim()) + "_" + periodKey;
-        if (selectedPeriod.equals(prefs.getString("submitted_period_key", ""))) { Toast.makeText(this, t("এই ডিভাইস থেকে এই পিরিয়ডে আগেই জমা হয়েছে", "This device has already submitted in this period"), Toast.LENGTH_LONG).show(); return; }
-        String row = time + "," + clean(yearText) + "," + clean(periodLabel()) + "," + clean(unitText) + "," + scores + "," + total + "," + max + "," + overall + "," + clean(probs.toString()) + "," + clean(bestText) + "," + clean(improveText) + "," + clean(suggestionText) + "," + clean(selectedPeriod);
-        prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putString("pending_rows", row + "\n" + prefs.getString("pending_rows", "")).putBoolean("survey_locked", true).putString("survey_locked_at", time).putString("submitted_period_key", selectedPeriod).putString("pending_audio_base64", audioBase64()).putString("pending_audio_name", hasAudio() ? "survey_voice_opinion.m4a" : "").apply();
+        String row = time + "," + clean(yearTrim) + "," + clean(periodLabel()) + "," + clean(unitText) + "," + scores + "," + total + "," + max + "," + overall + "," + clean(probs.toString()) + "," + clean(bestText) + "," + clean(improveText) + "," + clean(suggestionText) + "," + clean(lockKey);
+        String submissionId = UUID.randomUUID().toString();
+        String audioName = moveAudioToPending(submissionId);
+        enqueuePending(submissionId, row, audioName);
+        prefs.edit().putString("rows", row + "\n" + prefs.getString("rows", "")).putBoolean("survey_locked", true).putString("survey_locked_at", time).putString("submitted_period_key", lockKey).apply();
+        clearSurveyState();
         syncPendingCentral(false);
         Toast.makeText(this, t("ধন্যবাদ! আপনার মতামত জমা হয়েছে।", "Thank you! Your opinion has been submitted."), Toast.LENGTH_LONG).show();
         showLockedScreen();
@@ -1045,6 +1127,7 @@ public class MainActivity extends Activity {
         return url;
     }
     private void clearAdminAuth() {
+        centralRowsCache.clear(); centralResponseCount = -1; centralInstallCount = -1;
         adminRole = ""; adminIdToken = ""; adminRefreshToken = ""; adminTokenExpiryMs = 0;
         prefs.edit().remove("firebase_id_token").remove("firebase_refresh_token").remove("firebase_token_expiry").remove("firebase_signed_email").apply();
     }
@@ -1079,8 +1162,7 @@ public class MainActivity extends Activity {
             if (p.length > 0 && p[0].startsWith(todayText)) today++;
         }
         int pct = max == 0 ? 0 : Math.round(total * 100f / max);
-        String pending = prefs.getString("pending_rows", "");
-        int pendingCount = pending.isEmpty() ? 0 : pending.trim().split("\n").length;
+        int pendingCount = pendingCount();
         LinearLayout hero = card(Color.rgb(69, 26, 3), Color.rgb(180, 83, 9), Color.rgb(124, 58, 237));
         hero.addView(text(isAdmin ? "BGL ADMIN DASHBOARD" : "BGL MONITOR DASHBOARD", 14, true, Color.rgb(253, 224, 171)));
         hero.addView(text(t("জরিপ ড্যাশবোর্ড", "Survey Dashboard"), 27, true, Color.WHITE));
@@ -1327,7 +1409,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.2.5");
+                body.put("app_version", appVersion());
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }
@@ -1527,47 +1609,67 @@ public class MainActivity extends Activity {
     }
 
     private void syncPendingCentral(boolean showToast) {
-        String url = prefs.getString("supabase_url", DEFAULT_RTDB_URL).trim(); if (url.isEmpty()) url = DEFAULT_RTDB_URL; if (url.endsWith("/survey_responses")) url = url.substring(0, url.length() - "/survey_responses".length()); final String centralUrl = url;
-        String key = prefs.getString("supabase_key", "").trim();
-        String table = prefs.getString("supabase_table", "survey_responses").trim();
-        String pending = prefs.getString("pending_rows", "");
-        if (url.isEmpty() || pending.isEmpty()) { if (showToast) Toast.makeText(this, t("Supabase সেটিংস বা pending data নেই", "No Firebase settings or pending data"), Toast.LENGTH_SHORT).show(); return; }
+        final String base = centralBaseUrl();
+        final String table = centralTable();
+        final JSONArray snapshot = loadQueue();
+        if (snapshot.length() == 0) { if (showToast) Toast.makeText(this, t("কোনো pending ডেটা নেই", "No pending data"), Toast.LENGTH_SHORT).show(); return; }
+        if (!syncing.compareAndSet(false, true)) { if (showToast) Toast.makeText(this, t("Sync চলছে...", "Sync in progress..."), Toast.LENGTH_SHORT).show(); return; }
         new Thread(() -> {
-            String[] lines = pending.trim().split("\n");
-            StringBuilder remaining = new StringBuilder();
-            int ok = 0;
-            for (String line : lines) {
-                if (postCentralRow(centralUrl, key, table, line)) ok++; else remaining.append(line).append("\n");
-            }
-            prefs.edit().putString("pending_rows", remaining.toString()).apply(); if (ok > 0) prefs.edit().remove("pending_audio_base64").remove("pending_audio_name").apply();
-            final int okCount = ok; final int totalCount = lines.length;
-            runOnUiThread(() -> { Toast.makeText(this, t("Central sync: ", "Central sync: ") + okCount + "/" + totalCount, Toast.LENGTH_LONG).show(); });
+            java.util.HashSet<String> done = new java.util.HashSet<>();
+            try {
+                for (int i = 0; i < snapshot.length(); i++) {
+                    JSONObject item = snapshot.optJSONObject(i);
+                    if (item == null) continue;
+                    String id = item.optString("id");
+                    int code = putCentralRow(base, table, id, item.optString("row"), item.optString("audio"));
+                    if (code >= 200 && code < 300) done.add(id);
+                    else if (code == 401 || code == 403) { done.add(id); logRejected(item.optString("row")); }
+                }
+                synchronized (MainActivity.this) {
+                    JSONArray current = loadQueue(); JSONArray next = new JSONArray();
+                    for (int i = 0; i < current.length(); i++) {
+                        JSONObject o = current.optJSONObject(i);
+                        if (o == null) continue;
+                        if (done.contains(o.optString("id"))) { String a = o.optString("audio"); if (!a.isEmpty()) new File(pendingAudioDir(), a).delete(); }
+                        else next.put(o);
+                    }
+                    saveQueue(next);
+                }
+            } finally { syncing.set(false); }
+            final int okCount = done.size(); final int totalCount = snapshot.length();
+            if (showToast) runOnUiThread(() -> Toast.makeText(this, "Central sync: " + okCount + "/" + totalCount, Toast.LENGTH_LONG).show());
         }).start();
     }
 
-    private boolean postCentralRow(String baseUrl, String key, String table, String row) {
+    private int putCentralRow(String base, String table, String id, String row, String audioFileName) {
         HttpURLConnection conn = null;
         try {
-            String cleanBase = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
-            URL url = new URL(cleanBase + "/" + table + ".json");
+            URL url = new URL(base + "/" + table + "/" + id + ".json");
             conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("POST"); conn.setConnectTimeout(10000); conn.setReadTimeout(10000); conn.setDoOutput(true);
+            conn.setRequestMethod("PUT"); conn.setConnectTimeout(15000); conn.setReadTimeout(30000); conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json");
-            byte[] body = centralJson(row).getBytes(StandardCharsets.UTF_8);
+            byte[] body = centralJson(row, audioFileName).getBytes(StandardCharsets.UTF_8);
             try (OutputStream os = conn.getOutputStream()) { os.write(body); }
-            int code = conn.getResponseCode();
-            return code >= 200 && code < 300;
-        } catch (Exception e) {
-            return false;
-        } finally { if (conn != null) conn.disconnect(); }
+            return conn.getResponseCode();
+        } catch (Exception e) { return -1; } finally { if (conn != null) conn.disconnect(); }
     }
 
-    private String centralJson(String row) {
+    private String centralJson(String row, String audioFileName) {
         String[] p = row.split(",", -1);
-        return "{\"submitted_at\":\"" + json(get(p,0)) + "\",\"survey_year\":\"" + json(get(p,1)) + "\",\"period\":\"" + json(get(p,2)) + "\",\"unit\":\"" + json(get(p,3)) + "\",\"scores\":\"" + json(get(p,4)) + "\",\"total_score\":" + safeInt(get(p,5)) + ",\"max_score\":" + safeInt(get(p,6)) + ",\"overall\":" + safeInt(get(p,7)) + ",\"problems\":\"" + json(get(p,8)) + "\",\"best_area\":\"" + json(get(p,9)) + "\",\"improvement_area\":\"" + json(get(p,10)) + "\",\"suggestion\":\"" + json(get(p,11)) + "\",\"audio_name\":\"" + json(prefs.getString("pending_audio_name", "")) + "\",\"audio_base64\":\"" + prefs.getString("pending_audio_base64", "") + "\"}";
+        JSONObject o = new JSONObject();
+        try {
+            o.put("submitted_at", get(p, 0)); o.put("survey_year", get(p, 1)); o.put("period", get(p, 2)); o.put("unit", get(p, 3));
+            o.put("scores", get(p, 4)); o.put("total_score", safeInt(get(p, 5))); o.put("max_score", safeInt(get(p, 6))); o.put("overall", safeInt(get(p, 7)));
+            o.put("problems", get(p, 8)); o.put("best_area", get(p, 9)); o.put("improvement_area", get(p, 10)); o.put("suggestion", get(p, 11));
+            o.put("app_version", appVersion());
+            if (audioFileName != null && !audioFileName.isEmpty()) {
+                String b64 = fileBase64(new File(pendingAudioDir(), audioFileName));
+                if (!b64.isEmpty()) { o.put("audio_name", "survey_voice_opinion.m4a"); o.put("audio_base64", b64); }
+            }
+        } catch (Exception ignored) { }
+        return o.toString();
     }
     private String get(String[] p, int i) { return i < p.length ? p[i] : ""; }
-    private String json(String s) { return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\""); }
 
     private void showResults() {
         headerScreen = "results";
@@ -1581,9 +1683,8 @@ public class MainActivity extends Activity {
         LinearLayout hero = card(Color.rgb(49, 46, 129), Color.rgb(124, 58, 237), Color.rgb(249, 115, 22));
         hero.addView(text(t("সন্তুষ্টি হার", "Satisfaction Rate"), 15, true, Color.WHITE)); hero.addView(text(pct + "%", 52, true, Color.WHITE)); hero.addView(text(grade(pct), 20, true, Color.WHITE)); hero.addView(text(t("মোট উত্তর: ", "Total responses: ") + count, 16, false, Color.WHITE)); root.addView(hero);
         LinearLayout barCard = darkCard(); ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); bar.setMax(100); bar.setProgress(pct); barCard.addView(bar); barCard.addView(text(t("সন্তুষ্টি হার = (মোট প্রাপ্ত স্কোর ÷ সর্বোচ্চ সম্ভাব্য স্কোর) × ১০০", "Satisfaction rate = (total score ÷ maximum possible score) × 100"), 13, false, Color.rgb(203, 213, 225))); root.addView(barCard);
-        LinearLayout list = darkCard(); list.addView(text(t("জমা হওয়া উত্তর", "Submitted Responses"), 19, true, Color.WHITE)); list.addView(text(rows.isEmpty() ? t("এখনো কোনো উত্তর জমা হয়নি।", "No response submitted yet.") : rows, 13, false, Color.rgb(203, 213, 225))); root.addView(list);
+        LinearLayout list = darkCard(); list.addView(text(t("বিস্তারিত উত্তর শুধু অ্যাডমিন প্যানেলে দেখা যাবে।", "Detailed responses are visible only in the Admin panel."), 14, false, Color.rgb(203, 213, 225))); root.addView(list);
         root.addView(spacer());
-        Button share = primaryButton(t("CSV শেয়ার করুন", "Share CSV")); share.setOnClickListener(v -> shareCsv(rows)); root.addView(share);
         Button admin = secondaryButton(t("অ্যাডমিন প্যানেল", "Admin Panel")); admin.setOnClickListener(v -> showAdminLogin()); root.addView(admin);
         Button back = secondaryButton(t("নতুন জরিপ", "New Survey")); back.setOnClickListener(v -> showSurvey()); root.addView(back);
     }
@@ -1591,7 +1692,7 @@ public class MainActivity extends Activity {
     private void shareCsv(String rows) { Intent intent = new Intent(Intent.ACTION_SEND); intent.setType("text/plain"); intent.putExtra(Intent.EXTRA_SUBJECT, "RMG Survey Results"); intent.putExtra(Intent.EXTRA_TEXT, "time,year,period,unit,scores,total,max,overall,problems,best,improve,suggestion\n" + rows); startActivity(Intent.createChooser(intent, "Share survey results")); }
     private String grade(int pct) { if (pct >= 90) return t("চমৎকার", "Excellent"); if (pct >= 80) return t("ভালো", "Good"); if (pct >= 70) return t("সন্তোষজনক", "Satisfactory"); if (pct >= 60) return t("উন্নয়ন প্রয়োজন", "Improvement needed"); return t("তাৎক্ষণিক সংশোধনমূলক ব্যবস্থা প্রয়োজন", "Immediate corrective action needed"); }
     private int safeInt(String s) { try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; } }
-    private String clean(String s) { return s == null ? "" : s.replace(",", " ").replace("\n", " ").trim(); }
+    private String clean(String s) { return s == null ? "" : s.replace(",", " ").replace("\r", " ").replace("\n", " ").replace("\t", " ").trim(); }
 
     private View spacer() { View v = new View(this); v.setLayoutParams(new LinearLayout.LayoutParams(-1, 0, 1)); return v; }
     private LinearLayout card(int c1, int c2, int c3) { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); l.setPadding(compact() ? 18 : 26, compact() ? 16 : 24, compact() ? 18 : 26, compact() ? 16 : 24); GradientDrawable bg = neonMode ? neonCardBackground() : (dayMode ? gradient(Color.rgb(255, 255, 255), Color.rgb(248, 250, 252), Color.rgb(255, 255, 255), 28) : gradient(c1, c2, c3, 28)); if (dayMode) { bg.setStroke(2, Color.rgb(215, 224, 234)); l.setElevation(dp(2)); } l.setBackground(bg); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, compact() ? 10 : 18); l.setLayoutParams(p); return l; }
