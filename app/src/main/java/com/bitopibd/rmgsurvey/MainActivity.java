@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
     private static final String FIREBASE_WEB_API_KEY = "AIzaSyC9GD3fVsise25yIl0qO4go2WGdNZwf7Ac";
     private static final String FIREBASE_ADMIN_EMAIL = "bitopi.it@gmail.com";
     private static final String FIREBASE_MONITOR_EMAIL = "";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.2.2/RMG-Machine-Maintenance-Survey-v2.2.2.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.2.5/RMG-Machine-Maintenance-Survey-v2.2.5.apk";
     private static final int APP_QR_SIZE = 49;
     private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1rKGGWl26+4fnFC7BaAkcfxB/qqqqqq/gF1xH+PAL4vW+E6vkRMWuNClRz/digd9WucPA+00yI4UnkRuW/BQ9K4CcieKjyDXn6QofToUpHX/9Wp6+Za4qquWDik1sW68I1vNjsPlb8P+vnKU5gog52jMOHy/2Tv08v30ag0fwkQuuwGpxivZFrbH67FM+pc/Vr+8JDXMdQIO3n3LHCz607SKBQAgy/byWGux+oKykaMM+KcDFYbSqyzU+GmYKGOnXWCiWcMLndVUjJr/vQxnLhqPLw+K7EbNZ8hvabhj2FTSTLiMAvnHf+AWTEVwkY/iNaqBKpwWmbHmNE7rV4+ce/11FL4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
@@ -1327,7 +1327,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("first_seen", prefs.getString("install_first_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date())));
                 body.put("last_seen", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
-                body.put("app_version", "2.2.2");
+                body.put("app_version", "2.2.5");
                 body.put("language", bangla ? "bn" : "en");
                 httpPut(centralBaseUrl() + "/device_installs/" + deviceId + ".json", body.toString());
             } catch (Exception ignored) { }

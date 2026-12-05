@@ -1,3 +1,8 @@
+## v2.2.5 - 2026-12-05
+
+- Fixed Android startup crash caused by a manifest activity-name mismatch.
+- Updated web app version markers.
+
 ## v2.2.2 - 2026-12-05
 
 - Hardened Android startup, voice init, clock tick, and config refresh against crashes.
