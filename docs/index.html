@@ -123,7 +123,7 @@ function renderQuestions(){
   const n=questions().length;
   if(ratings.length!==n)ratings=Array(n).fill(-1);
   const checked=new Set([...document.querySelectorAll('.problemCheck:checked')].map(c=>c.value));
-  $('questions').innerHTML=questions().map((q,i)=>`<div class="card"><span class="badge">${t('প্রশ্ন','Question')} ${i+1}/${n}</span><h3>${esc(bn()?q.bn:q.en)}</h3><button class="secondary small" onclick="speakQuestion(${i})">${t('▶ শুনুন','▶ Listen')}</button><div class="options" style="margin-top:10px">${labels.map((lab,j)=>`<button class="option" id="opt-${i}-${j}" onclick="selectRating(${i},'${lab}',${j})">${lab} • ${bn()?meaningsBn[j]:meaningsEn[j]}</button>`).join('')}</div></div>`).join('');
+  $('questions').innerHTML=questions().map((q,i)=>`<div class="card"><span class="badge">${t('প্রশ্ন','Question')} ${i+1}/${n}</span><h3>${esc(bn()?q.bn:q.en)}</h3><button class="secondary small" onclick="speakQuestion(${i})">${t('▶ শুনুন','▶ Listen')}</button> <button class="secondary small" onclick="stopVoice()" style="margin-left:6px">${t('⏸ থামান','⏸ Stop')}</button>
   $('problems').innerHTML=(bn()?problemsBn:problemsEn).map((p,i)=>`<label class="check"><input type="checkbox" class="problemCheck" value="${i}"><span>${esc(p)}</span></label>`).join('');
   $('overallOptions').innerHTML=[5,4,3,2,1].map(v=>`<button class="option" id="overall-${v}" onclick="selectOverall(${v})">${v}</button>`).join('');
   ratings.forEach((v,i)=>{if(v===-1)return;const b=$('opt-'+i+'-'+(v===0?5:5-v));if(b)b.classList.add('active')});
@@ -136,6 +136,7 @@ function renderQuestions(){
 }
 function selectRating(i,label,j){const value=label==='N/A'?0:Number(label);const undo=ratings[i]===value;ratings[i]=undo?-1:value;labels.forEach((_,k)=>$('opt-'+i+'-'+k).classList.toggle('active',!undo&&k===j));updateProgress();speak(undo?t('আপনি এই উত্তরটি বাতিল করেছেন: অপশন ','You removed this answer: Option ')+label:t('আপনি এই উত্তরটি নির্বাচন করেছেন: অপশন ','You selected this answer: Option ')+label)}
 function selectOverall(v){overall=overall===v?0:v;[5,4,3,2,1].forEach(x=>$('overall-'+x).classList.toggle('active',overall===x))}
+function stopVoice(){try{ttsQueue=[];speechSynthesis.cancel()}catch(e){}}
 function speakQuestion(i){const q=questions()[i];speak([t('প্রশ্ন ','Question ')+(i+1)+'. '+(bn()?q.bn:q.en)].concat(labels.map((lab,j)=>t('অপশন ','Option ')+lab+', '+(bn()?meaningsBn[j]:meaningsEn[j]))))}
 function resetForm(){ratings=Array(questions().length).fill(-1);overall=0;['unitInput','bestInput','improveInput','suggestionInput'].forEach(id=>$(id).value='');document.querySelectorAll('.problemCheck').forEach(c=>c.checked=false);deleteAudio()}
 
@@ -229,7 +230,7 @@ function printPdf(){window.print()}
 function renderAll(){applyDesign();renderText();renderQuestions();if(role)renderDashboard($('dataStatus').textContent)}
 
 /* ===== Event handlers ===== */
-$('langBtn').onclick=()=>{lang=bn()?'en':'bn';localStorage.setItem('lang',lang);renderAll()};
+$('langBtn').onclick=()=>{stopVoice();lang=bn()?'en':'bn';localStorage.setItem('lang',lang);renderAll()};
 $('adminBtn').onclick=()=>{(role?$('dashboard'):$('loginCard')).scrollIntoView({behavior:'smooth'})};
 $('backSurveyLoginBtn').onclick=()=>{$('surveyPanel').scrollIntoView({behavior:'smooth'})};
 $('backSurveyBtn').onclick=()=>{$('surveyPanel').scrollIntoView({behavior:'smooth'})};
