@@ -1,3 +1,8 @@
+## v2.2.6 - 2026-12-05
+
+- Security fixes: period lock, voice privacy, offline auto-sync, rotation fix, backup disabled.
+- Updated in-app share link and QR code to the v2.2.6 APK.
+
 ## v2.2.5 - 2026-12-05
 
 - Fixed Android startup crash caused by a manifest activity-name mismatch.

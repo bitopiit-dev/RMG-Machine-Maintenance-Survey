@@ -76,9 +76,9 @@ public class MainActivity extends Activity {
     private static final String FIREBASE_WEB_API_KEY = "AIzaSyC9GD3fVsise25yIl0qO4go2WGdNZwf7Ac";
     private static final String FIREBASE_ADMIN_EMAIL = "bitopi.it@gmail.com";
     private static final String FIREBASE_MONITOR_EMAIL = "";
-    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.2.5/RMG-Machine-Maintenance-Survey-v2.2.5.apk";
+    private static final String APP_SHARE_URL = "https://github.com/bitopiit-dev/RMG-Machine-Maintenance-Survey/releases/download/v2.2.6/RMG-Machine-Maintenance-Survey-v2.2.6.apk";
     private static final int APP_QR_SIZE = 49;
-    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1rKGGWl26+4fnFC7BaAkcfxB/qqqqqq/gF1xH+PAL4vW+E6vkRMWuNClRz/digd9WucPA+00yI4UnkRuW/BQ9K4CcieKjyDXn6QofToUpHX/9Wp6+Za4qquWDik1sW68I1vNjsPlb8P+vnKU5gog52jMOHy/2Tv08v30ag0fwkQuuwGpxivZFrbH67FM+pc/Vr+8JDXMdQIO3n3LHCz607SKBQAgy/byWGux+oKykaMM+KcDFYbSqyzU+GmYKGOnXWCiWcMLndVUjJr/vQxnLhqPLw+K7EbNZ8hvabhj2FTSTLiMAvnHf+AWTEVwkY/iNaqBKpwWmbHmNE7rV4+ce/11FL4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
+    private static final String APP_QR_PACKED = "/gBZA0i/wRcAqyfQbqOWf7Brt1jaGGWl268gfnFC7BaVkcfxB/qqqqqq/gEhRH+PAL4Re+E6vkZWGuNClR35Jigd9WudoA+00yEsVnkRuW/JUdK4CcueKjyDXn4QofToWpEH/9Wp6+Yy4qquWDiQ1sW68I1ktjsPlb8H+uHKU5gog1GjMOHy/1tv08v30aN0fwkQur1GpxivZG97H67FM+ps/Vr+8Zb/MdSIOaP1LHCz60nDKBQAgunbyWGux6MKykaMM2McDFYbSoSzU+GmYKWunXWCiXMcLndVUjZqbvQxnL5qtLw+K7EaYh8hvabhSaFTSTLiRevnHf+AXcEVwkY/kz6qBKpwUTbHmNE7q1o+ce/110D4POX26vg3b/RBBIS3KGNJ/o6JyfyHgA==";
     private SharedPreferences prefs;
     private boolean bangla = true;
     private boolean dayMode = false;
