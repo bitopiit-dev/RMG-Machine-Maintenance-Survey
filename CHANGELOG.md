@@ -1,3 +1,10 @@
+## v2.2.8 - 2026-12-07
+
+- Switched the survey interface to Template 04 All-in-One Scroll: light corporate teal/white look, same single-scroll flow and Save & Lock.
+- Added a yellow linear progress bar with n/N in the header (web) and survey widget (app).
+- Rating chips now use 2-column coloured dots (red to green) in the app and web.
+- Updated in-app share link and QR code to the v2.2.8 APK.
+
 ## v2.2.6 - 2026-12-05
 
 - Security fixes: period lock, voice privacy, offline auto-sync, rotation fix, backup disabled.
