@@ -1132,8 +1132,7 @@ public class MainActivity extends Activity {
         prefs.edit().remove("firebase_id_token").remove("firebase_refresh_token").remove("firebase_token_expiry").remove("firebase_signed_email").apply();
     }
 
-    private void unlockSurveyForAdmin() {
-            // ===== Monitor management (admin only) =====
+    // ===== Monitor management (admin only) =====
     private final ArrayList<String[]> monitorsCache = new ArrayList<>();
     private boolean monitorsLoaded = false;
     private boolean monitorsLoading = false;
@@ -1258,6 +1257,8 @@ public class MainActivity extends Activity {
         box.addView(text(t("এই ইমেইল ও পাসওয়ার্ড মনিটরকে জানিয়ে দিন। সে অ্যাপের অ্যাডমিন বাটন থেকে লগইন করবে।", "Share this email and password with the monitor. They log in from the app's Admin button."), 13, false, Color.rgb(253, 224, 171)));
         return box;
     }
+
+    private void unlockSurveyForAdmin() {
         String auditTime = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
         String auditRow = auditTime + " | " + prefs.getString("firebase_signed_email", "admin") + " | " + prefs.getString("submitted_period_key", "");
         prefs.edit().putString("unlock_audit_rows", auditRow + "\n" + prefs.getString("unlock_audit_rows", "")).apply();
