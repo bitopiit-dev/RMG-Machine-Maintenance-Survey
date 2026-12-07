@@ -1091,7 +1091,7 @@ public class MainActivity extends Activity {
                 if (response == null) throw new Exception("sign-in failed");
                 JSONObject json = new JSONObject(response);
                 String signedEmail = json.optString("email", email);
-                String role = signedEmail.equalsIgnoreCase(adminEmail) ? "admin" : (!firebaseMonitorEmail().isEmpty() && signedEmail.equalsIgnoreCase(firebaseMonitorEmail()) ? "monitor" : "");
+                String role = resolveRole(json, signedEmail, adminEmail);
                 if (role.isEmpty()) throw new Exception("not authorized");
                 adminIdToken = json.optString("idToken", "");
                 adminRefreshToken = json.optString("refreshToken", "");
@@ -1133,6 +1133,131 @@ public class MainActivity extends Activity {
     }
 
     private void unlockSurveyForAdmin() {
+            // ===== Monitor management (admin only) =====
+    private final ArrayList<String[]> monitorsCache = new ArrayList<>();
+    private boolean monitorsLoaded = false;
+    private boolean monitorsLoading = false;
+
+    private String resolveRole(JSONObject json, String signedEmail, String adminEmail) {
+        if (signedEmail.equalsIgnoreCase(adminEmail)) return "admin";
+        String uid = json.optString("localId", "");
+        String token = json.optString("idToken", "");
+        if (uid.isEmpty() || token.isEmpty()) return "";
+        String body = httpGet(centralBaseUrl() + "/monitors/" + uid + ".json?auth=" + token);
+        if (body != null && !body.trim().isEmpty() && !body.trim().equals("null")) return "monitor";
+        return "";
+    }
+
+    private boolean httpDelete(String urlText) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(urlText).openConnection();
+            conn.setRequestMethod("DELETE"); conn.setConnectTimeout(10000); conn.setReadTimeout(10000);
+            int code = conn.getResponseCode();
+            return code >= 200 && code < 300;
+        } catch (Exception e) { return false; } finally { if (conn != null) conn.disconnect(); }
+    }
+
+    private void loadMonitors() {
+        if (monitorsLoading) return;
+        monitorsLoading = true;
+        new Thread(() -> {
+            String body = httpGet(adminAuthUrl("/monitors.json"));
+            ArrayList<String[]> list = new ArrayList<>();
+            try {
+                if (body != null && !body.trim().equals("null")) {
+                    JSONObject all = new JSONObject(body);
+                    Iterator<String> keys = all.keys();
+                    while (keys.hasNext()) {
+                        String uid = keys.next();
+                        JSONObject o = all.optJSONObject(uid);
+                        if (o == null) continue;
+                        list.add(new String[]{uid, o.optString("email"), o.optString("added_at")});
+                    }
+                }
+            } catch (Exception ignored) { }
+            Collections.sort(list, (a, b) -> a[1].compareToIgnoreCase(b[1]));
+            final boolean ok = body != null;
+            runOnUiThread(() -> {
+                monitorsCache.clear(); monitorsCache.addAll(list);
+                monitorsLoaded = true; monitorsLoading = false;
+                if (!ok) Toast.makeText(this, t("মনিটর তালিকা লোড হয়নি", "Could not load monitor list"), Toast.LENGTH_SHORT).show();
+                if ("admin".equals(headerScreen) && "admin".equals(adminRole)) showAdminPanel();
+            });
+        }).start();
+    }
+
+    private void addMonitor(String email, String password) {
+        final String cleanEmail = email.trim().toLowerCase(Locale.US);
+        if (!cleanEmail.contains("@") || password.length() < 6) { Toast.makeText(this, t("সঠিক ইমেইল ও কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন", "Enter a valid email and a password of at least 6 characters"), Toast.LENGTH_LONG).show(); return; }
+        if (cleanEmail.equalsIgnoreCase(firebaseAdminEmail())) { Toast.makeText(this, t("অ্যাডমিন ইমেইল মনিটর হতে পারবে না", "Admin email cannot be a monitor"), Toast.LENGTH_SHORT).show(); return; }
+        Toast.makeText(this, t("মনিটর যোগ হচ্ছে...", "Adding monitor..."), Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String message;
+            try {
+                JSONObject body = new JSONObject();
+                body.put("email", cleanEmail); body.put("password", password); body.put("returnSecureToken", true);
+                String response = httpPostJson("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=" + firebaseApiKey(), body.toString());
+                if (response == null) response = httpPostJson("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + firebaseApiKey(), body.toString());
+                if (response == null) {
+                    message = t("এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে, পাসওয়ার্ড মেলেনি", "An account already exists for this email and the password did not match");
+                } else {
+                    String uid = new JSONObject(response).optString("localId", "");
+                    JSONObject entry = new JSONObject();
+                    entry.put("email", cleanEmail);
+                    entry.put("added_at", new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date()));
+                    entry.put("added_by", prefs.getString("firebase_signed_email", "admin"));
+                    boolean ok = !uid.isEmpty() && httpPut(adminAuthUrl("/monitors/" + uid + ".json"), entry.toString());
+                    message = ok ? t("মনিটর যোগ হয়েছে", "Monitor added") : t("মনিটর সেভ হয়নি। Firebase Rules ঠিক আছে কিনা দেখুন", "Monitor not saved. Check Firebase Rules");
+                }
+            } catch (Exception e) { message = t("মনিটর যোগ করা যায়নি", "Could not add monitor"); }
+            final String finalMessage = message;
+            runOnUiThread(() -> { Toast.makeText(this, finalMessage, Toast.LENGTH_LONG).show(); monitorsLoaded = false; loadMonitors(); });
+        }).start();
+    }
+
+    private void confirmRemoveMonitor(String uid, String email) {
+        new AlertDialog.Builder(this)
+            .setTitle(t("মনিটর বাদ দিন", "Remove Monitor"))
+            .setMessage(email + "\n\n" + t("এই মনিটর আর ড্যাশবোর্ড দেখতে পারবে না।", "This monitor will no longer see the dashboard."))
+            .setPositiveButton(t("বাদ দিন", "Remove"), (d, w) -> new Thread(() -> {
+                boolean ok = httpDelete(adminAuthUrl("/monitors/" + uid + ".json"));
+                runOnUiThread(() -> { Toast.makeText(this, ok ? t("মনিটর বাদ দেওয়া হয়েছে", "Monitor removed") : t("বাদ দেওয়া যায়নি", "Could not remove"), Toast.LENGTH_SHORT).show(); monitorsLoaded = false; loadMonitors(); });
+            }).start())
+            .setNegativeButton(t("বাতিল", "Cancel"), null)
+            .show();
+    }
+
+    private LinearLayout monitorManagerCard() {
+        if (!monitorsLoaded) loadMonitors();
+        LinearLayout box = darkCard();
+        box.addView(text(t("মনিটর ব্যবস্থাপনা", "Monitor Management"), 20, true, Color.WHITE));
+        box.addView(text(t("মনিটর শুধু ড্যাশবোর্ড, ফলাফল ও রিপোর্ট দেখতে পারবে, কোনো সেটিং বদলাতে পারবে না।", "Monitors can only view the dashboard, results and reports. They cannot change settings."), 14, false, Color.rgb(203, 213, 225)));
+        if (!monitorsLoaded) box.addView(text(t("লোড হচ্ছে...", "Loading..."), 14, false, Color.rgb(253, 224, 171)));
+        else if (monitorsCache.isEmpty()) box.addView(text(t("এখনো কোনো মনিটর নেই।", "No monitors yet."), 14, false, Color.rgb(253, 224, 171)));
+        for (String[] m : monitorsCache) {
+            LinearLayout item = row(); item.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout info = new LinearLayout(this); info.setOrientation(LinearLayout.VERTICAL); info.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            info.addView(text(m[1], 15, true, Color.WHITE));
+            if (!m[2].isEmpty()) info.addView(text(t("যোগ: ", "Added: ") + m[2], 12, false, Color.rgb(203, 213, 225)));
+            item.addView(info);
+            Button remove = chip(t("বাদ দিন", "Remove"), false);
+            remove.setOnClickListener(v -> confirmRemoveMonitor(m[0], m[1]));
+            item.addView(remove);
+            box.addView(item);
+        }
+        EditText monitorEmail = input(t("মনিটরের ইমেইল", "Monitor email"));
+        monitorEmail.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        box.addView(monitorEmail);
+        EditText monitorPass = input(t("পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)", "Password (at least 6 characters)"));
+        monitorPass.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        box.addView(monitorPass);
+        Button add = primaryButton(t("মনিটর যোগ করুন", "Add Monitor"));
+        add.setOnClickListener(v -> addMonitor(monitorEmail.getText().toString(), monitorPass.getText().toString()));
+        box.addView(add);
+        box.addView(text(t("এই ইমেইল ও পাসওয়ার্ড মনিটরকে জানিয়ে দিন। সে অ্যাপের অ্যাডমিন বাটন থেকে লগইন করবে।", "Share this email and password with the monitor. They log in from the app's Admin button."), 13, false, Color.rgb(253, 224, 171)));
+        return box;
+    }
         String auditTime = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
         String auditRow = auditTime + " | " + prefs.getString("firebase_signed_email", "admin") + " | " + prefs.getString("submitted_period_key", "");
         prefs.edit().putString("unlock_audit_rows", auditRow + "\n" + prefs.getString("unlock_audit_rows", "")).apply();
@@ -1259,6 +1384,7 @@ public class MainActivity extends Activity {
             security.addView(text(t("Firebase Auth নিরাপত্তা", "Firebase Auth Security"), 20, true, Color.WHITE));
             security.addView(text(t("অ্যাডমিন পাসওয়ার্ড Firebase Console থেকে পরিবর্তন করতে হবে। মনিটর read-only access-এর জন্য আলাদা Firebase user লাগবে।", "Change the admin password in Firebase Console. Monitor read-only access needs a separate Firebase user."), 14, false, Color.rgb(203, 213, 225)));
             root.addView(security);
+            root.addView(monitorManagerCard());
             LinearLayout auditCard = darkCard(); auditCard.addView(text(t("আনলক অডিট লগ", "Unlock Audit Log"), 20, true, Color.WHITE)); String auditRows = prefs.getString("unlock_audit_rows", ""); auditCard.addView(text(auditRows.isEmpty() ? t("এখনো কোনো আনলক লগ নেই।", "No unlock log yet.") : auditRows, 13, false, Color.WHITE)); root.addView(auditCard);
             LinearLayout central = darkCard();
             central.addView(text(t("Central Submit সেটিংস", "Central Submit Settings"), 20, true, Color.WHITE));
