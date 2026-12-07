@@ -1,3 +1,10 @@
+## v2.2.10 - 2026-12-07
+
+- Switched the survey interface to Template 05 Industrial Big Touch (first five templates): dark charcoal + safety yellow, flat high-contrast rows, one question at a time with Back/Next navigation (12 steps: 10 questions, problems, overall + comments, then Save & Lock).
+- Removed the neon glass look and circular progress ring; progress is now a 12-segment yellow step bar with a bold yellow step label.
+- Rating buttons are now 54px full-width rows in best-first order with 20px coloured dots and a right tick when selected.
+- Updated in-app share link and QR code to the v2.2.10 APK.
+
 ## v2.2.9 - 2026-12-07
 
 - Switched the survey interface to the combined Template 01 Neon Glass + Template 05 Industrial Big Touch: dark neon glass look with very large touch buttons, one question at a time with Back/Next navigation (12 steps: 10 questions, problems, overall + comments, then Save & Lock).
